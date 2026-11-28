@@ -19,4 +19,16 @@ public class AccountPersistenceMapper {
                 entity.getUpdatedAt()
         );
     }
+
+    public AccountJpaEntity toEntity(Account account) {
+        return new AccountJpaEntity(
+                account.getId(),
+                account.getAccountNumber(),
+                account.getOwnerSubject(),
+                account.getBalance(),
+                account.getCurrency(),
+                account.getStatus(),
+                account.getUpdatedAt()
+        );
+    }
 }

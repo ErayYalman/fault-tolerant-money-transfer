@@ -131,4 +131,14 @@ public class AccountPersistenceAdapter implements AccountRepository {
         entity.setBalance(account.getBalance());
         entity.setUpdatedAt(account.getUpdatedAt());
     }
+
+    @Override
+    @Transactional(Transactional.TxType.MANDATORY)
+    public Account save(Account account) {
+        AccountJpaEntity entity = mapper.toEntity(account);
+
+        repository.persistAndFlush(entity);
+
+        return mapper.toDomain(entity);
+    }
 }

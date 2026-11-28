@@ -26,4 +26,6 @@ public interface AccountRepository {
             int page,
             int size
     );
+
+    Account save(Account account);
 }

@@ -98,6 +98,24 @@ public final class Account {
                 updatedAt);
     }
 
+    public static Account open(
+            UUID id,
+            String accountNumber,
+            String ownerSubject,
+            String currency,
+            Instant now) {
+
+        return new Account(
+                id,
+                accountNumber,
+                ownerSubject,
+                BigDecimal.ZERO,
+                currency,
+                AccountStatus.ACTIVE,
+                0L,
+                now);
+    }
+
     public DebitResult debit(
             BigDecimal amount,
             String transactionCurrency,

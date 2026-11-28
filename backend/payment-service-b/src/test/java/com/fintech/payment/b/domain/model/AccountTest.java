@@ -296,6 +296,29 @@ class AccountTest {
     }
 
     @Test
+    void shouldOpenAccountWithZeroBalanceAndActiveStatus() {
+        Account account = Account.open(
+                UUID.randomUUID(),
+                "BANKB-1234567890ABCDEF1234567890ABCDEF",
+                "customer-subject",
+                "try",
+                INITIAL_AT
+        );
+
+        assertEquals(
+                "BANKB-1234567890ABCDEF1234567890ABCDEF",
+                account.getAccountNumber()
+        );
+
+        assertEquals("customer-subject", account.getOwnerSubject());
+        assertMoney("0.00", account.getBalance());
+        assertEquals("TRY", account.getCurrency());
+        assertEquals(AccountStatus.ACTIVE, account.getStatus());
+        assertEquals(0L, account.getVersion());
+        assertEquals(INITIAL_AT, account.getUpdatedAt());
+    }
+
+    @Test
     void isOwnedByShouldReturnTrueForSameOwner() {
         Account account = account(
                 new BigDecimal("100.00"),

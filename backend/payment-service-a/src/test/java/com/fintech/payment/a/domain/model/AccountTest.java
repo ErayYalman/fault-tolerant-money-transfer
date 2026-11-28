@@ -208,4 +208,35 @@ class AccountTest {
                 assertThat(account.getBalance())
                                 .isEqualByComparingTo("100.00");
         }
+
+        @Test
+        void shouldOpenAccountWithZeroBalanceAndActiveStatus() {
+                Account account = Account.open(
+                                UUID.randomUUID(),
+                                "BANKA-1234567890ABCDEF1234567890ABCDEF",
+                                "customer-a-subject",
+                                "try",
+                                CREATED_AT);
+
+                assertThat(account.getAccountNumber())
+                                .startsWith("BANKA-");
+
+                assertThat(account.getOwnerSubject())
+                                .isEqualTo("customer-a-subject");
+
+                assertThat(account.getBalance())
+                                .isEqualByComparingTo(BigDecimal.ZERO);
+
+                assertThat(account.getCurrency())
+                                .isEqualTo("TRY");
+
+                assertThat(account.getStatus())
+                                .isEqualTo(AccountStatus.ACTIVE);
+
+                assertThat(account.getVersion())
+                                .isZero();
+
+                assertThat(account.getUpdatedAt())
+                                .isEqualTo(CREATED_AT);
+        }
 }

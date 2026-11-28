@@ -56,6 +56,24 @@ public class AccountJpaEntity {
     protected AccountJpaEntity() {
     }
 
+    public AccountJpaEntity(
+            UUID id,
+            String accountNumber,
+            String ownerSubject,
+            BigDecimal balance,
+            String currency,
+            AccountStatus status,
+            Instant updatedAt) {
+
+        this.id = id;
+        this.accountNumber = accountNumber;
+        this.ownerSubject = ownerSubject;
+        this.balance = balance;
+        this.currency = currency;
+        this.status = status;
+        this.updatedAt = updatedAt;
+    }
+
     public UUID getId() {
         return id;
     }

@@ -22,4 +22,6 @@ public interface AccountRepository {
     );
 
     void update(Account account);
+
+    Account save(Account account);
 }

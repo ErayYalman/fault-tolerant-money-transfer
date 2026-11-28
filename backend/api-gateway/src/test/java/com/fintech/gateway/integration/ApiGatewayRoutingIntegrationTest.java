@@ -960,4 +960,59 @@ class ApiGatewayRoutingIntegrationTest {
                 assertThat(response.statusCode()).isEqualTo(403);
                 assertThat(REQUEST_COUNT.get()).isZero();
         }
+
+        @Test
+        void shouldForwardBankBAccountOpeningWithoutChangingPathOrAuthorization()
+                        throws Exception {
+
+                String requestBody = """
+                        {
+                          "currency": "TRY",
+                          "idempotencyKey": "gateway-bank-b-account-opening"
+                        }
+                        """;
+
+                HttpRequest request = HttpRequest.newBuilder()
+                                .uri(URI.create(
+                                                gatewayBaseUrl() + "/api/v1/bank-b/accounts"))
+                                .header("Content-Type", "application/json")
+                                .header("Authorization", "Bearer customer-test-token")
+                                .POST(HttpRequest.BodyPublishers.ofString(requestBody))
+                                .build();
+
+                HttpResponse<String> response = httpClient.send(
+                                request,
+                                HttpResponse.BodyHandlers.ofString());
+
+                assertThat(response.statusCode()).isEqualTo(201);
+
+                assertThat(REQUEST_COUNT.get()).isEqualTo(1);
+                assertThat(LAST_METHOD.get()).isEqualTo("POST");
+                assertThat(LAST_PATH.get())
+                                .isEqualTo("/api/v1/bank-b/accounts");
+
+                assertThat(LAST_BODY.get()).isEqualTo(requestBody);
+                assertThat(LAST_AUTHORIZATION.get())
+                                .isEqualTo("Bearer customer-test-token");
+        }
+
+        @Test
+        void shouldRejectBankBAccountOpeningWithoutCustomerRole()
+                        throws Exception {
+
+                HttpRequest request = HttpRequest.newBuilder()
+                                .uri(URI.create(
+                                                gatewayBaseUrl() + "/api/v1/bank-b/accounts"))
+                                .header("Content-Type", "application/json")
+                                .header("Authorization", "Bearer operations-test-token")
+                                .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                                .build();
+
+                HttpResponse<String> response = httpClient.send(
+                                request,
+                                HttpResponse.BodyHandlers.ofString());
+
+                assertThat(response.statusCode()).isEqualTo(403);
+                assertThat(REQUEST_COUNT.get()).isZero();
+        }
 }

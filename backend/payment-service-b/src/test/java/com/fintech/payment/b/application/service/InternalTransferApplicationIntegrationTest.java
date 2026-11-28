@@ -65,6 +65,7 @@ class InternalTransferApplicationIntegrationTest {
                         statement.executeUpdate("DELETE FROM outbox_events");
                         statement.executeUpdate("DELETE FROM inbox_messages");
                         statement.executeUpdate("DELETE FROM ledger_entries");
+                        statement.executeUpdate("DELETE FROM account_openings");
                         statement.executeUpdate("DELETE FROM accounts");
                 }
         }

@@ -145,6 +145,11 @@ public class PaymentASecurityConfiguration {
 
                             .requestMatchers(
                                     HttpMethod.POST,
+                                    "/api/v1/accounts")
+                            .hasAuthority("ROLE_CUSTOMER")
+
+                            .requestMatchers(
+                                    HttpMethod.POST,
                                     "/api/v1/accounts/internal-transfers")
                             .hasAuthority("ROLE_CUSTOMER")
 

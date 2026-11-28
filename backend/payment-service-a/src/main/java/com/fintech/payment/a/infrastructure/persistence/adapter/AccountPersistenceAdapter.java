@@ -96,6 +96,17 @@ public class AccountPersistenceAdapter implements AccountRepository {
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Account save(Account account) {
+        AccountJpaEntity entity = mapper.toEntity(account);
+
+        AccountJpaEntity savedEntity =
+                repository.saveAndFlush(entity);
+
+        return mapper.toDomain(savedEntity);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public AccountPage findAllByOwnerSubject(
             String ownerSubject,
