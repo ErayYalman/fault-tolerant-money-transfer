@@ -7,6 +7,7 @@ import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Objects;
 
+import com.fintech.payment.a.application.messaging.command.CreditRequestedCommand;
 import com.fintech.payment.a.application.messaging.command.DebitCompensationCommand;
 import com.fintech.payment.a.application.messaging.command.DebitRequestedCommand;
 
@@ -52,6 +53,30 @@ public final class CommandFingerprint {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hash = digest.digest(
                     canonicalContent.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException(
+                    "SHA-256 is unavailable",
+                    exception);
+        }
+    }
+
+    public static String forCredit(CreditRequestedCommand command) {
+        String canonicalContent = String.join(
+                "\n",
+                "credit-requested",
+                command.transferId().toString(),
+                command.correlationId().toString(),
+                command.accountId().toString(),
+                command.amount().stripTrailingZeros().toPlainString(),
+                command.currency().strip().toUpperCase(Locale.ROOT));
+
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
+            byte[] hash = digest.digest(
+                    canonicalContent.getBytes(StandardCharsets.UTF_8));
+
             return HexFormat.of().formatHex(hash);
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException(

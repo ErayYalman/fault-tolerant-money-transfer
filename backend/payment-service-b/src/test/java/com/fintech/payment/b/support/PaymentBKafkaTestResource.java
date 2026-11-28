@@ -42,24 +42,59 @@ public class PaymentBKafkaTestResource
 
         String bootstrapServers = kafka.getBootstrapServers();
 
-        return Map.of(
+        return Map.ofEntries(
                 // Hem genel Kafka hem de SmallRye Kafka için bootstrap adresi
-                "kafka.bootstrap.servers",
-                bootstrapServers,
+                Map.entry("kafka.bootstrap.servers", bootstrapServers),
 
-                "mp.messaging.connector.smallrye-kafka.bootstrap.servers",
-                bootstrapServers,
+                Map.entry(
+                        "mp.messaging.connector.smallrye-kafka.bootstrap.servers",
+                        bootstrapServers),
 
                 // Her test çalışmasında benzersiz group.id ile stale offset çakışmalarını önle
-                "mp.messaging.incoming.credit-requested.group.id",
-                "payment-service-b-e2e-" + UUID.randomUUID(),
+                Map.entry(
+                        "mp.messaging.incoming.credit-requested.group.id",
+                        "payment-service-b-e2e-" + UUID.randomUUID()),
 
                 // Mesajın kaçırılmaması için en baştan okumayı garantile
-                "mp.messaging.incoming.credit-requested.auto.offset.reset",
-                "earliest",
+                Map.entry(
+                        "mp.messaging.incoming.credit-requested.auto.offset.reset",
+                        "earliest"),
 
-                "app.outbox.send-timeout-ms",
-                "1000");
+                // Bank B debit consumer — benzersiz group.id
+                Map.entry(
+                        "mp.messaging.incoming.debit-requested.enabled",
+                        "true"),
+
+                Map.entry(
+                        "mp.messaging.incoming.debit-requested.group.id",
+                        "payment-service-b-debit-e2e-" + UUID.randomUUID()),
+
+                Map.entry(
+                        "mp.messaging.incoming.debit-requested.auto.offset.reset",
+                        "earliest"),
+
+                // Bank B debit compensation consumer — benzersiz group.id
+                Map.entry(
+                        "mp.messaging.incoming.debit-compensate.enabled",
+                        "true"),
+
+                Map.entry(
+                        "mp.messaging.incoming.debit-compensate.group.id",
+                        "payment-service-b-debit-compensation-e2e-"
+                                + UUID.randomUUID()),
+
+                Map.entry(
+                        "mp.messaging.incoming.debit-compensate.auto.offset.reset",
+                        "earliest"),
+
+                Map.entry("app.outbox.send-timeout-ms", "1000"),
+
+                // Outgoing payment-events channel — etkinleştirilerek
+                // debit-completed / debit-compensated event'leri
+                // gerçek Kafka broker'ına yayımlanabilir.
+                Map.entry(
+                        "mp.messaging.outgoing.payment-events.enabled",
+                        "true"));
     }
 
     private void createTopics() throws Exception {
@@ -70,18 +105,38 @@ public class PaymentBKafkaTestResource
 
         try (AdminClient admin = AdminClient.create(properties)) {
             admin.createTopics(List.of(
-                    new NewTopic(
-                            PaymentBKafkaTopics.CREDIT_REQUESTED,
-                            1,
-                            (short) 1),
-                    new NewTopic(
-                            PaymentBKafkaTopics.CREDIT_COMPLETED,
-                            1,
-                            (short) 1),
-                    new NewTopic(
-                            PaymentBKafkaTopics.CREDIT_FAILED,
-                            1,
-                            (short) 1)))
+                            new NewTopic(
+                                    PaymentBKafkaTopics.CREDIT_REQUESTED,
+                                    1,
+                                    (short) 1),
+                            new NewTopic(
+                                    PaymentBKafkaTopics.CREDIT_COMPLETED,
+                                    1,
+                                    (short) 1),
+                            new NewTopic(
+                                    PaymentBKafkaTopics.CREDIT_FAILED,
+                                    1,
+                                    (short) 1),
+                            new NewTopic(
+                                    PaymentBKafkaTopics.BANK_B_DEBIT_REQUESTED,
+                                    1,
+                                    (short) 1),
+                            new NewTopic(
+                                    PaymentBKafkaTopics.DEBIT_COMPLETED,
+                                    1,
+                                    (short) 1),
+                            new NewTopic(
+                                    PaymentBKafkaTopics.DEBIT_FAILED,
+                                    1,
+                                    (short) 1),
+                            new NewTopic(
+                                    PaymentBKafkaTopics.BANK_B_DEBIT_COMPENSATE,
+                                    1,
+                                    (short) 1),
+                            new NewTopic(
+                                    PaymentBKafkaTopics.DEBIT_COMPENSATED,
+                                    1,
+                                    (short) 1)))
                     .all().get(30, TimeUnit.SECONDS);
         }
     }

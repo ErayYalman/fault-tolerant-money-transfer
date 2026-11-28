@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.fintech.transfer.domain.model.BankCode;
 import com.fintech.transfer.domain.model.TransferStatus;
 
 import jakarta.persistence.Column;
@@ -71,6 +72,14 @@ public class TransferJpaEntity {
 
     @Column(name = "owner_subject", nullable = false, length = 255)
     private String ownerSubject;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source_bank", nullable = false, length = 20)
+    private BankCode sourceBank;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "destination_bank", nullable = false, length = 20)
+    private BankCode destinationBank;
 
     @Column(name = "request_fingerprint", length = 64)
     private String requestFingerprint;
@@ -220,6 +229,22 @@ public class TransferJpaEntity {
 
     public void setOwnerSubject(String ownerSubject) {
         this.ownerSubject = ownerSubject;
+    }
+
+    public BankCode getSourceBank() {
+        return sourceBank;
+    }
+
+    public void setSourceBank(BankCode sourceBank) {
+        this.sourceBank = sourceBank;
+    }
+
+    public BankCode getDestinationBank() {
+        return destinationBank;
+    }
+
+    public void setDestinationBank(BankCode destinationBank) {
+        this.destinationBank = destinationBank;
     }
 
     public String getRequestFingerprint() {

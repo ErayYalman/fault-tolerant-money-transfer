@@ -3,10 +3,12 @@ package com.fintech.payment.b.infrastructure.persistence.adapter;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.fintech.payment.b.domain.model.LedgerEntry;
 import com.fintech.payment.b.domain.model.LedgerEntryPage;
+import com.fintech.payment.b.domain.model.LedgerEntryType;
 import com.fintech.payment.b.domain.port.out.LedgerEntryRepository;
 import com.fintech.payment.b.infrastructure.persistence.mapper.LedgerEntryPersistenceMapper;
 import com.fintech.payment.b.infrastructure.persistence.repository.LedgerEntryPanacheRepository;
@@ -76,5 +78,15 @@ public class LedgerEntryPersistenceAdapter implements LedgerEntryRepository {
                 totalElements,
                 totalPages
         );
+    }
+
+    @Override
+    public Optional<LedgerEntry> findByCorrelationIdAndEntryType(
+            UUID correlationId,
+            LedgerEntryType entryType) {
+        return repository.findByCorrelationIdAndEntryType(
+                correlationId,
+                entryType
+        ).map(mapper::toDomain);
     }
 }

@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fintech.payment.b.application.messaging.command.CreditRequestedCommand;
+import com.fintech.payment.b.application.messaging.command.DebitRequestedCommand;
 import com.fintech.payment.b.application.outbox.OutboxRelay;
 import com.fintech.payment.b.infrastructure.messaging.kafka.PaymentBKafkaTopics;
 import com.fintech.payment.b.support.PaymentBKafkaTestResource;
@@ -272,6 +273,144 @@ class PaymentBKafkaEndToEndIntegrationTest {
                 assertMoney("75.00", balance(accountId));
         }
 
+        @Test
+        void shouldConsumeDebitAndPublishCompletionEventThroughOutbox()
+                        throws Exception {
+
+                String ownerSubject = "bank-b-debit-e2e-owner";
+
+                UUID accountId = createAccount(
+                                new BigDecimal("100.00"),
+                                "ACTIVE",
+                                ownerSubject);
+
+                DebitRequestedCommand command = debitCommand(
+                                accountId,
+                                new BigDecimal("25.00"),
+                                ownerSubject);
+
+                sendDebitCommand(command);
+
+                awaitCondition("successful debit transaction", () -> {
+                        assertMoney("75.00", balance(accountId));
+
+                        assertEquals(
+                                        1L,
+                                        count("SELECT COUNT(*) FROM ledger_entries"));
+
+                        assertEquals(
+                                        1L,
+                                        count("SELECT COUNT(*) FROM inbox_messages"));
+
+                        assertEquals(
+                                        "PENDING",
+                                        outboxStatus("debit-completed"));
+                });
+
+                assertEquals(
+                                1,
+                                outboxRelay.publishPendingBatch(10));
+
+                ConsumerRecord<String, String> eventRecord = awaitRecord(
+                                PaymentBKafkaTopics.DEBIT_COMPLETED,
+                                command.correlationId());
+
+                JsonNode event = objectMapper.readTree(eventRecord.value());
+
+                assertEquals(
+                                command.correlationId().toString(),
+                                eventRecord.key());
+
+                assertTrue(!event.path("eventId").asText().isBlank());
+
+                assertEquals(
+                                command.correlationId().toString(),
+                                event.path("correlationId").asText());
+
+                String persistedLedgerEntryId = ledgerEntryId(command.correlationId());
+
+                assertEquals(
+                                persistedLedgerEntryId,
+                                event.path("ledgerEntryId").asText());
+
+                awaitCondition("debit Outbox publication status", () -> assertEquals(
+                                "PUBLISHED",
+                                outboxStatus("debit-completed")));
+
+                assertMoney("75.00", balance(accountId));
+
+                assertEquals(
+                                1L,
+                                count("SELECT COUNT(*) FROM ledger_entries"));
+        }
+
+        @Test
+        void shouldConsumeDebitAndPublishFailureWhenFundsAreInsufficient()
+                        throws Exception {
+
+                String ownerSubject = "bank-b-debit-insufficient-owner";
+
+                UUID accountId = createAccount(
+                                new BigDecimal("10.00"),
+                                "ACTIVE",
+                                ownerSubject);
+
+                DebitRequestedCommand command = debitCommand(
+                                accountId,
+                                new BigDecimal("25.00"),
+                                ownerSubject);
+
+                sendDebitCommand(command);
+
+                awaitCondition("insufficient funds rejection", () -> {
+                        assertMoney("10.00", balance(accountId));
+
+                        assertEquals(
+                                        0L,
+                                        count("SELECT COUNT(*) FROM ledger_entries"));
+
+                        assertEquals(
+                                        1L,
+                                        count("SELECT COUNT(*) FROM inbox_messages"));
+
+                        assertEquals(
+                                        "PENDING",
+                                        outboxStatus("debit-failed"));
+
+                        assertEquals(
+                                        "INSUFFICIENT_FUNDS",
+                                        debitFailureReason());
+                });
+
+                assertEquals(
+                                1,
+                                outboxRelay.publishPendingBatch(10));
+
+                ConsumerRecord<String, String> eventRecord = awaitRecord(
+                                PaymentBKafkaTopics.DEBIT_FAILED,
+                                command.correlationId());
+
+                JsonNode event = objectMapper.readTree(eventRecord.value());
+
+                assertEquals(
+                                command.correlationId().toString(),
+                                eventRecord.key());
+
+                assertEquals(
+                                command.correlationId().toString(),
+                                event.path("correlationId").asText());
+
+                assertEquals(
+                                "INSUFFICIENT_FUNDS",
+                                event.path("failureReason").asText());
+
+                awaitCondition("debit failure Outbox publication status", () -> assertEquals(
+                                "PUBLISHED",
+                                outboxStatus("debit-failed")));
+
+                assertMoney("10.00", balance(accountId));
+        }
+
         private CreditRequestedCommand command(
                         UUID accountId,
                         BigDecimal amount) {
@@ -366,6 +505,16 @@ class PaymentBKafkaEndToEndIntegrationTest {
         private UUID createAccount(
                         BigDecimal initialBalance,
                         String status) throws Exception {
+                return createAccount(
+                                initialBalance,
+                                status,
+                                "__legacy_unowned__");
+        }
+
+        private UUID createAccount(
+                        BigDecimal initialBalance,
+                        String status,
+                        String ownerSubject) throws Exception {
 
                 UUID accountId = UUID.randomUUID();
 
@@ -382,14 +531,15 @@ class PaymentBKafkaEndToEndIntegrationTest {
                                                                     version,
                                                                     updated_at
                                                                 )
-                                                                VALUES (?, ?, '__legacy_unowned__', ?, 'TRY', ?, 0, ?)
+                                                                VALUES (?, ?, ?, ?, 'TRY', ?, 0, ?)
                                                                 """)) {
 
                         statement.setObject(1, accountId);
                         statement.setString(2, "E2E-" + accountId);
-                        statement.setBigDecimal(3, initialBalance);
-                        statement.setString(4, status);
-                        statement.setTimestamp(5, Timestamp.from(INITIAL_AT));
+                        statement.setString(3, ownerSubject);
+                        statement.setBigDecimal(4, initialBalance);
+                        statement.setString(5, status);
+                        statement.setTimestamp(6, Timestamp.from(INITIAL_AT));
 
                         statement.executeUpdate();
                 }
@@ -524,5 +674,69 @@ class PaymentBKafkaEndToEndIntegrationTest {
                 assertTrue(
                                 new BigDecimal(expected).compareTo(actual) == 0,
                                 "Expected " + expected + " but received " + actual);
+        }
+
+        private DebitRequestedCommand debitCommand(
+                        UUID accountId,
+                        BigDecimal amount,
+                        String ownerSubject) {
+
+                return new DebitRequestedCommand(
+                                UUID.randomUUID(),
+                                UUID.randomUUID(),
+                                UUID.randomUUID(),
+                                ownerSubject,
+                                "debit-e2e-" + UUID.randomUUID(),
+                                accountId,
+                                amount,
+                                "TRY");
+        }
+
+        private void sendDebitCommand(DebitRequestedCommand command)
+                        throws Exception {
+
+                Properties properties = new Properties();
+
+                properties.put(
+                                ProducerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                                bootstrapServers);
+                properties.put(
+                                ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG,
+                                StringSerializer.class.getName());
+                properties.put(
+                                ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG,
+                                StringSerializer.class.getName());
+                properties.put(ProducerConfig.ACKS_CONFIG, "all");
+
+                try (KafkaProducer<String, String> producer = new KafkaProducer<>(properties)) {
+
+                        producer.send(
+                                        new ProducerRecord<>(
+                                                        PaymentBKafkaTopics.BANK_B_DEBIT_REQUESTED,
+                                                        command.correlationId().toString(),
+                                                        objectMapper.writeValueAsString(command)))
+                                        .get(10, TimeUnit.SECONDS);
+                }
+        }
+
+        private String debitFailureReason() {
+                try (Connection connection = dataSource.getConnection();
+                                Statement statement = connection.createStatement();
+                                ResultSet resultSet = statement.executeQuery(
+                                                """
+                                                                SELECT payload ->> 'failureReason'
+                                                                FROM outbox_events
+                                                                WHERE event_type = 'debit-failed'
+                                                                """)) {
+
+                        if (!resultSet.next()) {
+                                throw new AssertionError(
+                                                "Debit failure event not found");
+                        }
+
+                        return resultSet.getString(1);
+                } catch (Exception exception) {
+                        throw new IllegalStateException(exception);
+                }
         }
 }

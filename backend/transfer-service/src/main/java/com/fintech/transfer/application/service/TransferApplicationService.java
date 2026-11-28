@@ -68,7 +68,9 @@ public class TransferApplicationService implements InitiateTransferUseCase, GetT
                         String requestFingerprint) {
 
                 RecipientAccount recipient = recipientAccountLookup
-                                .findByAccountNumber(command.toAccountNumber());
+                                .findByBankAndAccountNumber(
+                                        command.destinationBank(),
+                                        command.toAccountNumber());
 
                 if (!recipient.isActive()) {
                         throw new RecipientAccountNotActiveException();

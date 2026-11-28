@@ -11,6 +11,13 @@ spring:
             - RS256
       client:
         registration:
+          payment-a-lookup:
+            provider: keycloak
+            client-id: ${TRANSFER_SERVICE_OIDC_CLIENT_ID:transfer-service-client}
+            client-secret: ${TRANSFER_SERVICE_OIDC_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+            client-authentication-method: client_secret_basic
+
           payment-b-lookup:
             provider: keycloak
             client-id: ${TRANSFER_SERVICE_OIDC_CLIENT_ID:transfer-service-client}
@@ -99,4 +106,5 @@ app:
 
 transfer:
   clients:
+    payment-a-base-url: ${PAYMENT_A_SERVICE_BASE_URL:http://localhost:8081}
     payment-b-base-url: ${PAYMENT_B_SERVICE_BASE_URL:http://localhost:8082}

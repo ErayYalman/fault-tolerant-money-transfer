@@ -13,16 +13,40 @@ class KafkaTopicResolverTest {
             new KafkaTopicResolver();
 
     @Test
-    void shouldResolveAllCanonicalMessageTypes() {
+    void shouldResolveAllBankSpecificCommandTypes() {
+        assertThat(resolver.resolve("debit-requested-bank-a"))
+                .isEqualTo(TransferKafkaTopics.BANK_A_DEBIT_REQUESTED);
+
+        assertThat(resolver.resolve("debit-requested-bank-b"))
+                .isEqualTo(TransferKafkaTopics.BANK_B_DEBIT_REQUESTED);
+
+        assertThat(resolver.resolve("credit-requested-bank-a"))
+                .isEqualTo(TransferKafkaTopics.BANK_A_CREDIT_REQUESTED);
+
+        assertThat(resolver.resolve("credit-requested-bank-b"))
+                .isEqualTo(TransferKafkaTopics.BANK_B_CREDIT_REQUESTED);
+
+        assertThat(resolver.resolve("debit-compensate-bank-a"))
+                .isEqualTo(TransferKafkaTopics.BANK_A_DEBIT_COMPENSATE);
+
+        assertThat(resolver.resolve("debit-compensate-bank-b"))
+                .isEqualTo(TransferKafkaTopics.BANK_B_DEBIT_COMPENSATE);
+    }
+
+    @Test
+    void shouldRouteLegacyCommandTypesToOriginalBankTopics() {
         assertThat(resolver.resolve("debit-requested"))
-                .isEqualTo(TransferKafkaTopics.DEBIT_REQUESTED);
+                .isEqualTo(TransferKafkaTopics.BANK_A_DEBIT_REQUESTED);
 
         assertThat(resolver.resolve("credit-requested"))
-                .isEqualTo(TransferKafkaTopics.CREDIT_REQUESTED);
+                .isEqualTo(TransferKafkaTopics.BANK_B_CREDIT_REQUESTED);
 
         assertThat(resolver.resolve("debit-compensate"))
-                .isEqualTo(TransferKafkaTopics.DEBIT_COMPENSATE);
+                .isEqualTo(TransferKafkaTopics.BANK_A_DEBIT_COMPENSATE);
+    }
 
+    @Test
+    void shouldResolveAllEventTypes() {
         assertThat(resolver.resolve("debit-completed"))
                 .isEqualTo(TransferKafkaTopics.DEBIT_COMPLETED);
 

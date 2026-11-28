@@ -16,6 +16,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import com.fintech.transfer.domain.model.BankCode;
 import com.fintech.transfer.domain.model.Money;
 import com.fintech.transfer.domain.model.Transfer;
 import com.fintech.transfer.domain.model.TransferStatus;
@@ -73,6 +74,8 @@ class TransferPersistenceAdapterIntegrationTest {
                                 correlationId,
                                 "repository-test-key",
                                 "customer-user-1",
+                                BankCode.BANK_B,
+                                BankCode.BANK_A,
                                 fromAccountId,
                                 toAccountId,
                                 new Money(
@@ -109,6 +112,12 @@ class TransferPersistenceAdapterIntegrationTest {
 
                 assertThat(loaded.getStatus())
                                 .isEqualTo(TransferStatus.PENDING);
+
+                assertThat(loaded.getSourceBank())
+                                .isEqualTo(BankCode.BANK_B);
+
+                assertThat(loaded.getDestinationBank())
+                                .isEqualTo(BankCode.BANK_A);
         }
 
         @Test
@@ -118,6 +127,8 @@ class TransferPersistenceAdapterIntegrationTest {
                                 UUID.randomUUID(),
                                 "lookup-key",
                                 "customer-user-1",
+                                BankCode.BANK_A,
+                                BankCode.BANK_B,
                                 UUID.randomUUID(),
                                 UUID.randomUUID(),
                                 new Money(

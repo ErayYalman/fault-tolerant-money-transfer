@@ -1,6 +1,7 @@
 package com.fintech.transfer.application.service;
 
 import com.fintech.transfer.application.messaging.OutboundMessage;
+import com.fintech.transfer.application.messaging.TransferCommandEventTypes;
 import com.fintech.transfer.application.messaging.command.DebitRequestedCommand;
 import com.fintech.transfer.application.port.out.DomainEventPublisher;
 import com.fintech.transfer.application.saga.SagaAction;
@@ -55,6 +56,8 @@ public class TransferCreationService {
                 UUID.randomUUID(),
                 command.idempotencyKey(),
                 command.ownerSubject(),
+                command.sourceBank(),
+                command.destinationBank(),
                 command.fromAccountId(),
                 recipientAccountId,
                 new Money(
@@ -92,11 +95,14 @@ public class TransferCreationService {
         DebitRequestedCommand debitCommand =
                 DebitRequestedCommand.from(decision.transfer());
 
+        String debitEventType = TransferCommandEventTypes.debitRequested(
+                decision.transfer().getSourceBank());
+
         domainEventPublisher.publish(
                 new OutboundMessage(
                         "TRANSFER",
                         decision.transfer().getId(),
-                        "debit-requested",
+                        debitEventType,
                         debitCommand.toPayload()
                 )
         );

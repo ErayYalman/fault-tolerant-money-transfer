@@ -58,6 +58,8 @@ class AccountQueryApiIntegrationTest {
         private static final String CUSTOMER_EMPTY_TOKEN = "customer-empty-test-token";
         private static final String CUSTOMER_NO_ROLE_TOKEN = "customer-no-role-test-token";
         private static final String FOREIGN_CLIENT_TOKEN = "foreign-client-test-token";
+        private static final String TRANSFER_SERVICE_TOKEN = "transfer-service-test-token";
+        private static final String TRANSFER_SERVICE_WITHOUT_ROLE_TOKEN = "transfer-service-without-role-test-token";
 
         @LocalServerPort
         int port;
@@ -172,6 +174,81 @@ class AccountQueryApiIntegrationTest {
 
                 assertThat(response.getStatusCode())
                                 .isEqualTo(HttpStatus.FORBIDDEN);
+        }
+
+        @Test
+        void shouldReturnRecipientAccountWhenAuthorizedTransferService() {
+                JsonNode body = getRecipientAccount(TRANSFER_SERVICE_TOKEN, "BANK-A-001");
+
+                assertThat(body.path("accountId")).isNotNull();
+                assertThat(body.path("accountNumber").asText()).isEqualTo("BANK-A-001");
+                assertThat(body.path("currency").asText()).isEqualTo("TRY");
+                assertThat(body.path("status").asText()).isEqualTo("ACTIVE");
+
+                assertThat(body.has("balance")).isFalse();
+                assertThat(body.has("ownerSubject")).isFalse();
+        }
+
+        @Test
+        void shouldReturnNotFoundForUnknownRecipientAccount() {
+                ResponseEntity<JsonNode> response = exchangeRecipientAccount(
+                                TRANSFER_SERVICE_TOKEN,
+                                "UNKNOWN-ACCOUNT");
+
+                assertThat(response.getStatusCode())
+                                .isEqualTo(HttpStatus.NOT_FOUND);
+        }
+
+        @Test
+        void shouldRejectRecipientAccountRequestWithoutBearerToken() {
+                ResponseEntity<JsonNode> response = exchangeRecipientAccount(
+                                null,
+                                "BANK-A-001");
+
+                assertThat(response.getStatusCode())
+                                .isEqualTo(HttpStatus.UNAUTHORIZED);
+        }
+
+        @Test
+        void shouldRejectRecipientAccountRequestWithCustomerRole() {
+                ResponseEntity<JsonNode> response = exchangeRecipientAccount(
+                                CUSTOMER_A_TOKEN,
+                                "BANK-A-001");
+
+                assertThat(response.getStatusCode())
+                                .isEqualTo(HttpStatus.FORBIDDEN);
+        }
+
+        @Test
+        void shouldRejectRecipientAccountRequestWithReconciliationReadRole() {
+                ResponseEntity<JsonNode> response = exchangeRecipientAccount(
+                                "reconciliation-test-token",
+                                "BANK-A-001");
+
+                assertThat(response.getStatusCode())
+                                .isEqualTo(HttpStatus.FORBIDDEN);
+        }
+
+        @Test
+        void shouldRejectRecipientAccountRequestWithoutRecipientLookupRole() {
+                ResponseEntity<JsonNode> response = exchangeRecipientAccount(
+                                TRANSFER_SERVICE_WITHOUT_ROLE_TOKEN,
+                                "BANK-A-001");
+
+                assertThat(response.getStatusCode())
+                                .isEqualTo(HttpStatus.FORBIDDEN);
+        }
+
+        @Test
+        void shouldRejectRecipientAccountRequestWithTooLongAccountNumber() {
+                String longAccountNumber = "A".repeat(51);
+
+                ResponseEntity<JsonNode> response = exchangeRecipientAccount(
+                                TRANSFER_SERVICE_TOKEN,
+                                longAccountNumber);
+
+                assertThat(response.getStatusCode())
+                                .isEqualTo(HttpStatus.BAD_REQUEST);
         }
 
         @Test
@@ -482,6 +559,44 @@ class AccountQueryApiIntegrationTest {
                                 .fromHttpUrl("http://localhost:" + port + "/api/v1/accounts")
                                 .queryParam("page", page)
                                 .queryParam("size", size)
+                                .build()
+                                .encode()
+                                .toUri();
+        }
+
+        private JsonNode getRecipientAccount(String token, String accountNumber) {
+                ResponseEntity<JsonNode> response = exchangeRecipientAccount(token, accountNumber);
+
+                assertThat(response.getStatusCode())
+                                .isEqualTo(HttpStatus.OK);
+
+                assertThat(response.getBody()).isNotNull();
+
+                return response.getBody();
+        }
+
+        private ResponseEntity<JsonNode> exchangeRecipientAccount(
+                        String token,
+                        String accountNumber) {
+
+                HttpHeaders headers = new HttpHeaders();
+
+                if (token != null) {
+                        headers.setBearerAuth(token);
+                }
+
+                return restTemplate.exchange(
+                                buildRecipientAccountUri(accountNumber),
+                                HttpMethod.GET,
+                                new HttpEntity<>(headers),
+                                JsonNode.class);
+        }
+
+        private URI buildRecipientAccountUri(String accountNumber) {
+                return UriComponentsBuilder
+                                .fromHttpUrl(
+                                                "http://localhost:" + port
+                                                                + "/internal/recipient-accounts/" + accountNumber)
                                 .build()
                                 .encode()
                                 .toUri();

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import com.fintech.transfer.application.messaging.OutboundMessage;
+import com.fintech.transfer.application.messaging.TransferCommandEventTypes;
 import com.fintech.transfer.application.messaging.event.DebitCompletedEvent;
 import com.fintech.transfer.application.port.out.ConsumedEventInbox;
 import com.fintech.transfer.application.port.out.DomainEventPublisher;
@@ -101,7 +102,9 @@ class TransferEventHandlingServiceTest {
 
                 assertThat(message.aggregateType()).isEqualTo("TRANSFER");
                 assertThat(message.aggregateId()).isEqualTo(transfer.getId());
-                assertThat(message.eventType()).isEqualTo("credit-requested");
+                assertThat(message.eventType()).isEqualTo(
+                                TransferCommandEventTypes.creditRequested(
+                                                transfer.getDestinationBank()));
 
                 assertThat(message.payload())
                                 .containsEntry(

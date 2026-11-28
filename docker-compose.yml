@@ -289,6 +289,9 @@ services:
       TRANSFER_SERVICE_OIDC_CLIENT_SECRET: ${TRANSFER_SERVICE_OIDC_CLIENT_SECRET:?TRANSFER_SERVICE_OIDC_CLIENT_SECRET must be set}
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/money-transfer/protocol/openid-connect/token
 
+      # Payment A recipient lookup
+      PAYMENT_A_SERVICE_BASE_URL: http://payment-service-a:8081
+
       # Payment B recipient lookup
       PAYMENT_B_SERVICE_BASE_URL: http://payment-service-b:8082
 

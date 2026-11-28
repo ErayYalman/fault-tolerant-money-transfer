@@ -32,7 +32,10 @@ public class DebitCommandKafkaListener {
         this.handlingService = handlingService;
     }
 
-    @KafkaListener(topics = PaymentKafkaTopics.DEBIT_REQUESTED)
+    @KafkaListener(topics = {
+            PaymentKafkaTopics.BANK_A_DEBIT_REQUESTED,
+            PaymentKafkaTopics.LEGACY_DEBIT_REQUESTED
+    })
     public void onDebitRequested(String payload) {
         final DebitRequestedCommand command;
 

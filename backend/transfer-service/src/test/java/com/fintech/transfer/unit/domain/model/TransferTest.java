@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import com.fintech.transfer.domain.exception.InvalidTransferStateTransitionException;
+import com.fintech.transfer.domain.model.BankCode;
 import com.fintech.transfer.domain.model.Money;
 import com.fintech.transfer.domain.model.Transfer;
 import com.fintech.transfer.domain.model.TransferStatus;
@@ -48,6 +49,12 @@ class TransferTest {
 
                 assertThat(transfer.getFailureReason())
                                 .isNull();
+
+                assertThat(transfer.getSourceBank())
+                                .isEqualTo(BankCode.BANK_A);
+
+                assertThat(transfer.getDestinationBank())
+                                .isEqualTo(BankCode.BANK_B);
         }
 
         @Test
@@ -291,6 +298,27 @@ class TransferTest {
                                 .isInstanceOf(IllegalArgumentException.class)
                                 .hasMessage(
                                                 "failureReason must not be blank");
+        }
+
+        @Test
+        void shouldRejectTransferBetweenSameBank() {
+                assertThatThrownBy(() -> Transfer.create(
+                                UUID.randomUUID(),
+                                UUID.randomUUID(),
+                                "same-bank-test",
+                                "customer-user-1",
+                                BankCode.BANK_A,
+                                BankCode.BANK_A,
+                                UUID.randomUUID(),
+                                UUID.randomUUID(),
+                                new Money(
+                                                new BigDecimal("100.00"),
+                                                "TRY"),
+                                "a".repeat(64),
+                                T1))
+                        .isInstanceOf(IllegalArgumentException.class)
+                        .hasMessage(
+                                "sourceBank and destinationBank must be different");
         }
 
         private Transfer createPendingTransfer() {

@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface AccountJpaRepository
@@ -22,6 +23,8 @@ public interface AccountJpaRepository
             String ownerSubject,
             Pageable pageable
     );
+
+    Optional<AccountJpaEntity> findByAccountNumber(String accountNumber);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""

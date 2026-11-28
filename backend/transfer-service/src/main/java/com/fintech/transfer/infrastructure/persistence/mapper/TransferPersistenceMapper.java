@@ -20,6 +20,8 @@ public interface TransferPersistenceMapper {
                 entity.getCorrelationId(),
                 entity.getIdempotencyKey(),
                 entity.getOwnerSubject(),
+                entity.getSourceBank(),
+                entity.getDestinationBank(),
                 entity.getFromAccountId(),
                 entity.getToAccountId(),
                 new Money(

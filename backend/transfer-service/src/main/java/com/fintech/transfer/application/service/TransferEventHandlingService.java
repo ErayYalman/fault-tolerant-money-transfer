@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fintech.transfer.application.messaging.OutboundMessage;
+import com.fintech.transfer.application.messaging.TransferCommandEventTypes;
 import com.fintech.transfer.application.messaging.command.CreditRequestedCommand;
 import com.fintech.transfer.application.messaging.command.DebitCompensationCommand;
 import com.fintech.transfer.application.messaging.event.CreditCompletedEvent;
@@ -69,9 +70,12 @@ public class TransferEventHandlingService {
         CreditRequestedCommand command =
                 CreditRequestedCommand.from(transfer);
 
+        String creditEventType = TransferCommandEventTypes.creditRequested(
+                transfer.getDestinationBank());
+
         publishCommand(
                 transfer,
-                "credit-requested",
+                creditEventType,
                 command.toPayload()
         );
 
@@ -147,9 +151,13 @@ public class TransferEventHandlingService {
         DebitCompensationCommand command =
                 DebitCompensationCommand.from(transfer);
 
+        String compensationEventType =
+                TransferCommandEventTypes.debitCompensate(
+                        transfer.getSourceBank());
+
         publishCommand(
                 transfer,
-                "debit-compensate",
+                compensationEventType,
                 command.toPayload()
         );
 

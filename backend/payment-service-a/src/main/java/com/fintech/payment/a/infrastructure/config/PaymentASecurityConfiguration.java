@@ -25,6 +25,7 @@ public class PaymentASecurityConfiguration {
     private static final String RESOURCE_CLIENT_ID = "payment-service-a";
     private static final String RECONCILIATION_CLIENT_ID = "reconciliation-service";
     private static final String WEB_CLIENT_ID = "money-transfer-web";
+    private static final String TRANSFER_SERVICE_CLIENT_ID = "transfer-service-client";
 
     @Value("${app.openapi.public:false}")
     private boolean openApiPublic;
@@ -50,6 +51,36 @@ public class PaymentASecurityConfiguration {
                                         new SimpleGrantedAuthority("ROLE_CUSTOMER"));
                             }
                         }
+                    }
+                }
+
+                return authorities;
+            }
+
+            if (TRANSFER_SERVICE_CLIENT_ID.equals(authorizedParty)) {
+
+                Object resourceAccessClaim = jwt.getClaims().get("resource_access");
+
+                if (!(resourceAccessClaim instanceof Map<?, ?> resourceAccess)) {
+                    return authorities;
+                }
+
+                Object paymentAAccess = resourceAccess.get(RESOURCE_CLIENT_ID);
+
+                if (!(paymentAAccess instanceof Map<?, ?> access)) {
+                    return authorities;
+                }
+
+                Object rolesClaim = access.get("roles");
+
+                if (!(rolesClaim instanceof Collection<?> roles)) {
+                    return authorities;
+                }
+
+                for (Object role : roles) {
+                    if ("recipient-lookup".equals(role)) {
+                        authorities.add(
+                                new SimpleGrantedAuthority("ROLE_recipient-lookup"));
                     }
                 }
 
@@ -127,7 +158,12 @@ public class PaymentASecurityConfiguration {
                                     HttpMethod.GET,
                                     "/internal/ledger",
                                     "/internal/ledger/**")
-                            .hasAuthority("ROLE_reconciliation-read");
+                            .hasAuthority("ROLE_reconciliation-read")
+
+                            .requestMatchers(
+                                    HttpMethod.GET,
+                                    "/internal/recipient-accounts/**")
+                            .hasAuthority("ROLE_recipient-lookup");
 
                     if (openApiPublic) {
                         authorize.requestMatchers(

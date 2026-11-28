@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fintech.payment.a.application.messaging.command.CreditRequestedCommand;
 import com.fintech.payment.a.application.messaging.command.DebitCompensationCommand;
 import com.fintech.payment.a.application.messaging.command.DebitRequestedCommand;
 import com.fintech.payment.a.application.outbox.OutboxRelay;
@@ -381,6 +382,89 @@ class PaymentServiceAKafkaEndToEndIntegrationTest {
                 .isEqualTo(1L);
     }
 
+    @Test
+    void shouldProcessCreditThroughKafkaEndToEnd() throws Exception {
+
+        String ownerSubject = "credit-e2e-owner";
+
+        UUID accountId = createAccount(
+                new BigDecimal("75.00"),
+                ownerSubject);
+
+        UUID transferId = UUID.randomUUID();
+        UUID correlationId = UUID.randomUUID();
+
+        CreditRequestedCommand command = new CreditRequestedCommand(
+                UUID.randomUUID(),
+                correlationId,
+                transferId,
+                "credit-e2e-" + UUID.randomUUID(),
+                accountId,
+                new BigDecimal("25.00"),
+                "TRY"
+        );
+
+        kafkaTemplate.send(
+                PaymentKafkaTopics.BANK_A_CREDIT_REQUESTED,
+                correlationId.toString(),
+                objectMapper.writeValueAsString(command)
+        ).get(10, TimeUnit.SECONDS);
+
+        // Gerçek Kafka listener'ı hesabı kredilendirmeli.
+        await()
+                .atMost(Duration.ofSeconds(20))
+                .untilAsserted(() -> {
+                    assertThat(balance(accountId))
+                            .isEqualByComparingTo("100.00");
+
+                    assertThat(countLedger("CREDIT"))
+                            .isEqualTo(1L);
+
+                    assertThat(countInboxCommand("credit-requested"))
+                            .isEqualTo(1L);
+
+                    assertThat(countOutbox(
+                            "credit-completed",
+                            "PENDING"))
+                            .isEqualTo(1L);
+                });
+
+        // Outbox Relay credit-completed event'ini yayınlamalı.
+        assertThat(outboxRelay.publishPendingBatch(10))
+                .isEqualTo(1);
+
+        ConsumerRecord<String, String> eventRecord = awaitRecord(
+                PaymentKafkaTopics.CREDIT_COMPLETED,
+                correlationId);
+
+        JsonNode event = objectMapper.readTree(eventRecord.value());
+
+        assertThat(eventRecord.key())
+                .isEqualTo(correlationId.toString());
+
+        assertThat(event.path("eventId").asText())
+                .isNotBlank();
+
+        assertThat(event.path("correlationId").asText())
+                .isEqualTo(correlationId.toString());
+
+        String creditLedgerEntryId = ledgerEntryId("CREDIT");
+
+        assertThat(event.path("ledgerEntryId").asText())
+                .isEqualTo(creditLedgerEntryId);
+
+        assertThat(countOutbox(
+                "credit-completed",
+                "PUBLISHED"))
+                .isEqualTo(1L);
+
+        assertThat(balance(accountId))
+                .isEqualByComparingTo("100.00");
+
+        assertThat(countLedgerTotal())
+                .isEqualTo(1L);
+    }
+
     private UUID createAccount(
             BigDecimal initialBalance,
             String ownerSubject
@@ -572,6 +656,33 @@ class PaymentServiceAKafkaEndToEndIntegrationTest {
         NewTopic debitCompensatedTestTopic() {
             return TopicBuilder
                     .name(PaymentKafkaTopics.DEBIT_COMPENSATED)
+                    .partitions(1)
+                    .replicas(1)
+                    .build();
+        }
+
+        @Bean
+        NewTopic creditRequestedTestTopic() {
+            return TopicBuilder
+                    .name(PaymentKafkaTopics.BANK_A_CREDIT_REQUESTED)
+                    .partitions(1)
+                    .replicas(1)
+                    .build();
+        }
+
+        @Bean
+        NewTopic creditCompletedTestTopic() {
+            return TopicBuilder
+                    .name(PaymentKafkaTopics.CREDIT_COMPLETED)
+                    .partitions(1)
+                    .replicas(1)
+                    .build();
+        }
+
+        @Bean
+        NewTopic creditFailedTestTopic() {
+            return TopicBuilder
+                    .name(PaymentKafkaTopics.CREDIT_FAILED)
                     .partitions(1)
                     .replicas(1)
                     .build();

@@ -39,6 +39,12 @@ public class AccountPersistenceAdapter implements AccountRepository {
     }
 
     @Override
+    public Optional<Account> findByAccountNumber(String accountNumber) {
+        return repository.findByAccountNumber(accountNumber)
+                .map(mapper::toDomain);
+    }
+
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public List<Account> findAllByIdsForUpdate(
             List<UUID> accountIds) {

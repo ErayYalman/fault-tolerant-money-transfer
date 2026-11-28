@@ -20,9 +20,14 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import com.fintech.transfer.application.messaging.TransferCommandEventTypes;
+import com.fintech.transfer.application.messaging.event.CreditFailedEvent;
+import com.fintech.transfer.application.messaging.event.DebitCompensatedEvent;
 import com.fintech.transfer.application.messaging.event.DebitCompletedEvent;
 import com.fintech.transfer.application.service.TransferCreationService;
 import com.fintech.transfer.application.service.TransferEventHandlingService;
+import com.fintech.transfer.domain.exception.InvalidTransferStateTransitionException;
+import com.fintech.transfer.domain.model.BankCode;
 import com.fintech.transfer.domain.model.Transfer;
 import com.fintech.transfer.domain.port.in.InitiateTransferUseCase;
 
@@ -78,6 +83,8 @@ class TransferEventHandlingIntegrationTest {
         void shouldUpdateSagaAndWriteCreditCommandAtomically() {
                 Transfer transfer = createDebitRequestedTransfer();
                 DebitCompletedEvent event = createDebitCompletedEvent(transfer);
+                String expectedCreditEventType = TransferCommandEventTypes.creditRequested(
+                                transfer.getDestinationBank());
 
                 boolean processed = eventHandlingService.handle(event);
 
@@ -94,17 +101,18 @@ class TransferEventHandlingIntegrationTest {
 
                 assertThat(outboxCount(
                                 transfer.getId(),
-                                "credit-requested")).isEqualTo(1L);
+                                expectedCreditEventType)).isEqualTo(1L);
 
                 String commandAccountId = jdbcTemplate.queryForObject(
                                 """
                                                 SELECT payload ->> 'accountId'
                                                 FROM outbox_events
                                                 WHERE aggregate_id = ?
-                                                  AND event_type = 'credit-requested'
+                                                  AND event_type = ?
                                                 """,
                                 String.class,
-                                transfer.getId());
+                                transfer.getId(),
+                                expectedCreditEventType);
 
                 assertThat(commandAccountId)
                                 .isEqualTo(transfer.getToAccountId().toString());
@@ -114,6 +122,8 @@ class TransferEventHandlingIntegrationTest {
         void shouldNotCreateSecondCreditCommandForDuplicateEvent() {
                 Transfer transfer = createDebitRequestedTransfer();
                 DebitCompletedEvent event = createDebitCompletedEvent(transfer);
+                String expectedCreditEventType = TransferCommandEventTypes.creditRequested(
+                                transfer.getDestinationBank());
 
                 assertThat(eventHandlingService.handle(event)).isTrue();
                 assertThat(eventHandlingService.handle(event)).isFalse();
@@ -126,15 +136,19 @@ class TransferEventHandlingIntegrationTest {
 
                 assertThat(outboxCount(
                                 transfer.getId(),
-                                "credit-requested")).isEqualTo(1L);
+                                expectedCreditEventType)).isEqualTo(1L);
         }
 
         @Test
         void shouldRollbackInboxSagaAndOutboxWhenCommandInsertFails() {
                 Transfer transfer = createDebitRequestedTransfer();
                 DebitCompletedEvent event = createDebitCompletedEvent(transfer);
+                String expectedCreditEventType = TransferCommandEventTypes.creditRequested(
+                                transfer.getDestinationBank());
+                String expectedDebitEventType = TransferCommandEventTypes.debitRequested(
+                                transfer.getSourceBank());
 
-                installFailureTrigger();
+                installFailureTrigger(expectedCreditEventType);
 
                 assertThatThrownBy(() -> eventHandlingService.handle(event))
                                 .isInstanceOf(RuntimeException.class);
@@ -150,11 +164,100 @@ class TransferEventHandlingIntegrationTest {
 
                 assertThat(outboxCount(
                                 transfer.getId(),
-                                "credit-requested")).isZero();
+                                expectedCreditEventType)).isZero();
 
                 assertThat(outboxCount(
                                 transfer.getId(),
-                                "debit-requested")).isEqualTo(1L);
+                                expectedDebitEventType)).isEqualTo(1L);
+        }
+
+        @Test
+        void shouldFinishBankBToATransferAfterDebitCompensatedAndIgnoreDuplicate()
+                        throws Exception {
+
+                // Bank B -> Bank A transferini COMPENSATING durumuna getir.
+                Transfer transfer = createBankBToACompensatingTransfer();
+
+                assertThat(statusOf(transfer.getId()))
+                                .isEqualTo("COMPENSATING");
+
+                assertThat(sagaStepOf(transfer.getId()))
+                                .isEqualTo("COMPENSATION");
+
+                assertThat(outboxCount(
+                                transfer.getId(),
+                                "debit-compensate-bank-b")).isEqualTo(1L);
+
+                DebitCompensatedEvent event = new DebitCompensatedEvent(
+                                UUID.randomUUID(),
+                                transfer.getCorrelationId(),
+                                UUID.randomUUID(),
+                                Instant.now());
+
+                // 1. Compensation event'i ilk kez i�leniyor.
+                assertThat(eventHandlingService.handle(event))
+                                .isTrue();
+
+                assertThat(statusOf(transfer.getId()))
+                                .isEqualTo("COMPENSATED");
+
+                assertThat(sagaStepOf(transfer.getId()))
+                                .isEqualTo("FINISHED");
+
+                assertThat(inboxCount(event.eventId()))
+                                .isEqualTo(1L);
+
+                // 2. Ayn� event tekrar geldi�inde ikinci kez i�lenmemeli.
+                assertThat(eventHandlingService.handle(event))
+                                .isFalse();
+
+                assertThat(statusOf(transfer.getId()))
+                                .isEqualTo("COMPENSATED");
+
+                assertThat(sagaStepOf(transfer.getId()))
+                                .isEqualTo("FINISHED");
+
+                assertThat(inboxCount(event.eventId()))
+                                .isEqualTo(1L);
+
+                // Compensation komutu da ikinci kez olu�turulmamal�.
+                assertThat(outboxCount(
+                                transfer.getId(),
+                                "debit-compensate-bank-b")).isEqualTo(1L);
+        }
+
+        @Test
+        void shouldRollbackInboxWhenDebitCompensatedArrivesBeforeCompensation()
+                        throws Exception {
+
+                Transfer transfer = createDebitRequestedTransfer();
+                String expectedDebitEventType = TransferCommandEventTypes.debitRequested(
+                                transfer.getSourceBank());
+
+                DebitCompensatedEvent event = new DebitCompensatedEvent(
+                                UUID.randomUUID(),
+                                transfer.getCorrelationId(),
+                                UUID.randomUUID(),
+                                Instant.now());
+
+                assertThatThrownBy(() -> eventHandlingService.handle(event))
+                                .isInstanceOf(InvalidTransferStateTransitionException.class);
+
+                // Transfer ve Saga başlangıç durumunda kalmalı.
+                assertThat(statusOf(transfer.getId()))
+                                .isEqualTo("DEBIT_REQUESTED");
+
+                assertThat(sagaStepOf(transfer.getId()))
+                                .isEqualTo("DEBIT");
+
+                // Event transaction'ı rollback olduğundan Inbox kaydı da kalmamalı.
+                assertThat(inboxCount(event.eventId()))
+                                .isZero();
+
+                // Başlangıçtaki debit komutu dışında yeni Outbox mesajı oluşmamalı.
+                assertThat(outboxCount(
+                                transfer.getId(),
+                                expectedDebitEventType)).isEqualTo(1L);
         }
 
         private Transfer createDebitRequestedTransfer() {
@@ -178,6 +281,43 @@ class TransferEventHandlingIntegrationTest {
                                 transfer.getCorrelationId(),
                                 UUID.randomUUID(),
                                 Instant.now());
+        }
+
+        private Transfer createBankBToACompensatingTransfer() {
+
+                Transfer transfer = transferCreationService.create(
+                                new InitiateTransferUseCase.InitiateTransferCommand(
+                                                new BigDecimal("125.00"),
+                                                "TRY",
+                                                UUID.randomUUID(),
+                                                "BANK-A-001",
+                                                "bank-b-to-a-event-" + UUID.randomUUID(),
+                                                "customer-user-1",
+                                                BankCode.BANK_B,
+                                                BankCode.BANK_A),
+                                UUID.randomUUID());
+
+                // Bank B debit basarili.
+                DebitCompletedEvent debitCompletedEvent = new DebitCompletedEvent(
+                                UUID.randomUUID(),
+                                transfer.getCorrelationId(),
+                                UUID.randomUUID(),
+                                Instant.now());
+
+                assertThat(eventHandlingService.handle(debitCompletedEvent))
+                                .isTrue();
+
+                // Bank A credit basarisiz.
+                CreditFailedEvent creditFailedEvent = new CreditFailedEvent(
+                                UUID.randomUUID(),
+                                transfer.getCorrelationId(),
+                                "CREDIT_DESTINATION_UNAVAILABLE",
+                                Instant.now());
+
+                assertThat(eventHandlingService.handle(creditFailedEvent))
+                                .isTrue();
+
+                return transfer;
         }
 
         private String statusOf(UUID transferId) {
@@ -214,12 +354,12 @@ class TransferEventHandlingIntegrationTest {
                                 eventType);
         }
 
-        private void installFailureTrigger() {
+        private void installFailureTrigger(String rejectedEventType) {
                 jdbcTemplate.execute("""
                                 CREATE OR REPLACE FUNCTION reject_credit_requested_outbox_test()
                                 RETURNS TRIGGER AS $$
                                 BEGIN
-                                    IF NEW.event_type = 'credit-requested' THEN
+                                    IF NEW.event_type = '%s' THEN
                                         RAISE EXCEPTION
                                             'Forced Outbox failure for atomicity test';
                                     END IF;
@@ -227,7 +367,7 @@ class TransferEventHandlingIntegrationTest {
                                     RETURN NEW;
                                 END;
                                 $$ LANGUAGE plpgsql
-                                """);
+                                """.formatted(rejectedEventType));
 
                 jdbcTemplate.execute("""
                                 CREATE TRIGGER trg_reject_credit_requested_test

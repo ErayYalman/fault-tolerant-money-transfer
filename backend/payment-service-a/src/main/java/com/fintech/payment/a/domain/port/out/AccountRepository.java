@@ -11,6 +11,8 @@ public interface AccountRepository {
 
     Optional<Account> findById(UUID accountId);
 
+    Optional<Account> findByAccountNumber(String accountNumber);
+
     /**
      * Loads the requested accounts while acquiring pessimistic write locks.
      * The persistence implementation must lock rows in ascending ID order.

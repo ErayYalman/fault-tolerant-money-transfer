@@ -25,6 +25,7 @@ import com.fintech.transfer.domain.exception.IdempotencyConflictException;
 import com.fintech.transfer.domain.exception.RecipientAccountNotActiveException;
 import com.fintech.transfer.domain.exception.RecipientCurrencyMismatchException;
 import com.fintech.transfer.domain.exception.TransferNotFoundException;
+import com.fintech.transfer.domain.model.BankCode;
 import com.fintech.transfer.domain.model.Money;
 import com.fintech.transfer.domain.model.RecipientAccount;
 import com.fintech.transfer.domain.model.Transfer;
@@ -77,7 +78,8 @@ class TransferApplicationServiceTest {
                 when(transferRepository.findByOwnerSubjectAndIdempotencyKey("customer-user-1", "unique-key"))
                                 .thenReturn(Optional.empty());
 
-                when(recipientAccountLookup.findByAccountNumber(
+                when(recipientAccountLookup.findByBankAndAccountNumber(
+                                BankCode.BANK_B,
                                 " BANK-B-RECIPIENT-001 "))
                                 .thenReturn(new RecipientAccount(
                                                 recipientId,
@@ -116,7 +118,8 @@ class TransferApplicationServiceTest {
                                 "inactive-recipient-key"))
                                 .thenReturn(Optional.empty());
 
-                when(recipientAccountLookup.findByAccountNumber(
+                when(recipientAccountLookup.findByBankAndAccountNumber(
+                                BankCode.BANK_B,
                                 " BANK-B-RECIPIENT-001 "))
                                 .thenReturn(new RecipientAccount(
                                                 UUID.randomUUID(),
@@ -146,7 +149,8 @@ class TransferApplicationServiceTest {
                                 "currency-mismatch-key"))
                                 .thenReturn(Optional.empty());
 
-                when(recipientAccountLookup.findByAccountNumber(
+                when(recipientAccountLookup.findByBankAndAccountNumber(
+                                BankCode.BANK_B,
                                 " BANK-B-RECIPIENT-001 "))
                                 .thenReturn(new RecipientAccount(
                                                 UUID.randomUUID(),
@@ -315,7 +319,8 @@ class TransferApplicationServiceTest {
                                 .thenReturn(Optional.empty())
                                 .thenReturn(Optional.of(existingTransfer));
 
-                when(recipientAccountLookup.findByAccountNumber(
+                when(recipientAccountLookup.findByBankAndAccountNumber(
+                                BankCode.BANK_B,
                                 " BANK-B-RECIPIENT-001 "))
                                 .thenReturn(new RecipientAccount(
                                                 recipientId,

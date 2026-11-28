@@ -29,21 +29,55 @@ public class KafkaTopicConfiguration {
         short replicationFactor = 1;
 
         return new KafkaAdmin.NewTopics(
+                // Bank A commands
                 new NewTopic(
-                        TransferKafkaTopics.DEBIT_REQUESTED,
+                        TransferKafkaTopics.BANK_A_DEBIT_REQUESTED,
                         partitions,
                         replicationFactor
                 ),
                 new NewTopic(
-                        TransferKafkaTopics.CREDIT_REQUESTED,
+                        TransferKafkaTopics.BANK_A_CREDIT_REQUESTED,
                         partitions,
                         replicationFactor
                 ),
                 new NewTopic(
-                        TransferKafkaTopics.DEBIT_COMPENSATE,
+                        TransferKafkaTopics.BANK_A_DEBIT_COMPENSATE,
                         partitions,
                         replicationFactor
                 ),
+                // Bank B commands
+                new NewTopic(
+                        TransferKafkaTopics.BANK_B_DEBIT_REQUESTED,
+                        partitions,
+                        replicationFactor
+                ),
+                new NewTopic(
+                        TransferKafkaTopics.BANK_B_CREDIT_REQUESTED,
+                        partitions,
+                        replicationFactor
+                ),
+                new NewTopic(
+                        TransferKafkaTopics.BANK_B_DEBIT_COMPENSATE,
+                        partitions,
+                        replicationFactor
+                ),
+                // Legacy command topics
+                new NewTopic(
+                        TransferKafkaTopics.LEGACY_DEBIT_REQUESTED,
+                        partitions,
+                        replicationFactor
+                ),
+                new NewTopic(
+                        TransferKafkaTopics.LEGACY_CREDIT_REQUESTED,
+                        partitions,
+                        replicationFactor
+                ),
+                new NewTopic(
+                        TransferKafkaTopics.LEGACY_DEBIT_COMPENSATE,
+                        partitions,
+                        replicationFactor
+                ),
+                // Events: payment services -> transfer-service
                 new NewTopic(
                         TransferKafkaTopics.DEBIT_COMPLETED,
                         partitions,

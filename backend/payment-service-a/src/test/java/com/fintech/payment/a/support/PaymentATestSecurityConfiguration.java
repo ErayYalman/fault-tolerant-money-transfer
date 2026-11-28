@@ -86,6 +86,20 @@ public class PaymentATestSecurityConfiguration {
                                         "roles", List.of())))
                         .build();
 
+                case "transfer-service-test-token" -> builder
+                        .claim("azp", "transfer-service-client")
+                        .claim("resource_access", Map.of(
+                                "payment-service-a", Map.of(
+                                        "roles", List.of("recipient-lookup"))))
+                        .build();
+
+                case "transfer-service-without-role-test-token" -> builder
+                        .claim("azp", "transfer-service-client")
+                        .claim("resource_access", Map.of(
+                                "payment-service-a", Map.of(
+                                        "roles", List.of())))
+                        .build();
+
                 default -> throw new JwtException("Unknown test token");
             };
         };

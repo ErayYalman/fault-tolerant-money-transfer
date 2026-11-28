@@ -13,6 +13,9 @@ public final class Transfer {
     private final String idempotencyKey;
     private final String ownerSubject;
 
+    private final BankCode sourceBank;
+    private final BankCode destinationBank;
+
     private final UUID fromAccountId;
     private final UUID toAccountId;
 
@@ -38,6 +41,8 @@ public final class Transfer {
             UUID correlationId,
             String idempotencyKey,
             String ownerSubject,
+            BankCode sourceBank,
+            BankCode destinationBank,
             UUID fromAccountId,
             UUID toAccountId,
             Money money,
@@ -62,6 +67,9 @@ public final class Transfer {
         }
         this.ownerSubject = ownerSubject;
 
+        this.sourceBank = Objects.requireNonNull(sourceBank);
+        this.destinationBank = Objects.requireNonNull(destinationBank);
+
         this.fromAccountId = Objects.requireNonNull(fromAccountId);
         this.toAccountId = Objects.requireNonNull(toAccountId);
         this.money = Objects.requireNonNull(money);
@@ -81,6 +89,7 @@ public final class Transfer {
         this.updatedAt = Objects.requireNonNull(updatedAt);
 
         validateAccountRelationship();
+        validateBankRelationship();
     }
 
     public static Transfer create(
@@ -93,6 +102,34 @@ public final class Transfer {
             Money money,
             String requestFingerprint,
             Instant now) {
+
+        return create(
+                id,
+                correlationId,
+                idempotencyKey,
+                ownerSubject,
+                BankCode.BANK_A,
+                BankCode.BANK_B,
+                fromAccountId,
+                toAccountId,
+                money,
+                requestFingerprint,
+                now);
+    }
+
+    public static Transfer create(
+            UUID id,
+            UUID correlationId,
+            String idempotencyKey,
+            String ownerSubject,
+            BankCode sourceBank,
+            BankCode destinationBank,
+            UUID fromAccountId,
+            UUID toAccountId,
+            Money money,
+            String requestFingerprint,
+            Instant now) {
+
         Objects.requireNonNull(now);
 
         if (requestFingerprint == null || requestFingerprint.isBlank()) {
@@ -106,6 +143,8 @@ public final class Transfer {
                 correlationId,
                 idempotencyKey,
                 ownerSubject,
+                sourceBank,
+                destinationBank,
                 fromAccountId,
                 toAccountId,
                 money,
@@ -141,11 +180,59 @@ public final class Transfer {
             Instant createdAt,
             Instant updatedAt,
             String requestFingerprint) {
+
+        return rehydrate(
+                id,
+                correlationId,
+                idempotencyKey,
+                ownerSubject,
+                BankCode.BANK_A,
+                BankCode.BANK_B,
+                fromAccountId,
+                toAccountId,
+                money,
+                status,
+                failureReason,
+                startedAt,
+                debitRequestedAt,
+                debitCompletedAt,
+                creditRequestedAt,
+                creditCompletedAt,
+                completedAt,
+                createdAt,
+                updatedAt,
+                requestFingerprint);
+    }
+
+    public static Transfer rehydrate(
+            UUID id,
+            UUID correlationId,
+            String idempotencyKey,
+            String ownerSubject,
+            BankCode sourceBank,
+            BankCode destinationBank,
+            UUID fromAccountId,
+            UUID toAccountId,
+            Money money,
+            TransferStatus status,
+            String failureReason,
+            Instant startedAt,
+            Instant debitRequestedAt,
+            Instant debitCompletedAt,
+            Instant creditRequestedAt,
+            Instant creditCompletedAt,
+            Instant completedAt,
+            Instant createdAt,
+            Instant updatedAt,
+            String requestFingerprint) {
+
         return new Transfer(
                 id,
                 correlationId,
                 idempotencyKey,
                 ownerSubject,
+                sourceBank,
+                destinationBank,
                 fromAccountId,
                 toAccountId,
                 money,
@@ -246,6 +333,13 @@ public final class Transfer {
         }
     }
 
+    private void validateBankRelationship() {
+        if (sourceBank == destinationBank) {
+            throw new IllegalArgumentException(
+                    "sourceBank and destinationBank must be different");
+        }
+    }
+
     public UUID getId() {
         return id;
     }
@@ -260,6 +354,14 @@ public final class Transfer {
 
     public String getOwnerSubject() {
         return ownerSubject;
+    }
+
+    public BankCode getSourceBank() {
+        return sourceBank;
+    }
+
+    public BankCode getDestinationBank() {
+        return destinationBank;
     }
 
     public UUID getFromAccountId() {

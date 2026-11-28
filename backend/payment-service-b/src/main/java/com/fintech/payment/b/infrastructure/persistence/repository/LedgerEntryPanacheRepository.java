@@ -2,8 +2,10 @@ package com.fintech.payment.b.infrastructure.persistence.repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
+import com.fintech.payment.b.domain.model.LedgerEntryType;
 import com.fintech.payment.b.infrastructure.persistence.entity.LedgerEntryJpaEntity;
 
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
@@ -44,5 +46,15 @@ public class LedgerEntryPanacheRepository
 
     public long countByAccountId(UUID accountId) {
         return count("accountId = ?1", accountId);
+    }
+
+    public Optional<LedgerEntryJpaEntity> findByCorrelationIdAndEntryType(
+            UUID correlationId,
+            LedgerEntryType entryType) {
+        return find(
+                "correlationId = ?1 and entryType = ?2",
+                correlationId,
+                entryType
+        ).firstResultOptional();
     }
 }

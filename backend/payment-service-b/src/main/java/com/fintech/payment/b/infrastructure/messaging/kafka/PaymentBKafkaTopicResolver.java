@@ -13,6 +13,15 @@ public class PaymentBKafkaTopicResolver {
             case "credit-failed" ->
                 PaymentBKafkaTopics.CREDIT_FAILED;
 
+            case "debit-completed" ->
+                PaymentBKafkaTopics.DEBIT_COMPLETED;
+
+            case "debit-failed" ->
+                PaymentBKafkaTopics.DEBIT_FAILED;
+
+            case "debit-compensated" ->
+                PaymentBKafkaTopics.DEBIT_COMPENSATED;
+
             default -> throw new IllegalArgumentException(
                     "Unsupported payment outbox event type: " + eventType);
         };
