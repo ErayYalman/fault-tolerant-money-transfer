@@ -17,12 +17,19 @@ import {
 } from "@/lib/api/api-error"
 
 import { useAccounts } from "@/features/accounts/hooks/useAccounts"
+import { useBankBAccounts } from "@/features/accounts/hooks/useBankBAccounts"
 import type {
   AccountSummary,
+  BankBAccountSummary,
+  BankBCreateInternalTransferRequest,
+  BankBInternalTransferResponse,
   CreateInternalTransferRequest,
   InternalTransferResponse,
 } from "@/features/accounts/api/accounts.api"
 import { useCreateInternalTransfer } from "@/features/accounts/hooks/useInternalTransfer"
+import {
+  useCreateBankBInternalTransfer,
+} from "@/features/accounts/hooks/useBankBInternalTransfer"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -36,6 +43,27 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 
 const ACCOUNT_PAGE_SIZE = 100
+
+type TransferBank = "BANK_A" | "BANK_B"
+
+type TransferAccount = AccountSummary | BankBAccountSummary
+
+type TransferRequestPayload = {
+  amount: number
+  currency: string
+  fromAccountId: string
+  toAccountId: string
+  idempotencyKey: string
+}
+
+type PendingInternalTransfer = {
+  bank: TransferBank
+  request: TransferRequestPayload
+}
+
+type TransferResponse =
+  | InternalTransferResponse
+  | BankBInternalTransferResponse
 
 function normalizeCurrency(value: string | undefined): string | undefined {
   const currency = value?.trim().toUpperCase()
@@ -72,11 +100,11 @@ function formatMoney(
   }).format(value)
 }
 
-function getAccountLabel(account: AccountSummary): string {
+function getAccountLabel(account: TransferAccount): string {
   return account.accountNumber ?? account.accountId ?? "Hesap"
 }
 
-function isEligibleAccount(account: AccountSummary): boolean {
+function isEligibleAccount(account: TransferAccount): boolean {
   return (
     Boolean(account.accountId) &&
     account.status === "ACTIVE" &&
@@ -202,7 +230,7 @@ function AccountSelect({
   id: string
   label: string
   placeholder: string
-  accounts: AccountSummary[]
+  accounts: TransferAccount[]
   value: string
   onChange: (value: string) => void
   disabled: boolean
@@ -246,7 +274,7 @@ function AccountInformation({
   account,
   label,
 }: {
-  account: AccountSummary
+  account: TransferAccount
   label: string
 }) {
   return (
@@ -275,19 +303,29 @@ function AccountInformation({
 }
 
 export function InternalTransferPage() {
-  const accountsQuery = useAccounts(0, ACCOUNT_PAGE_SIZE)
+  const bankAAccountsQuery = useAccounts(0, ACCOUNT_PAGE_SIZE)
+  const bankBAccountsQuery = useBankBAccounts(0, ACCOUNT_PAGE_SIZE)
+
   const createTransferMutation = useCreateInternalTransfer()
+  const createBankBTransferMutation = useCreateBankBInternalTransfer()
+
   const submissionInFlight = useRef(false)
+
+  const [selectedBank, setSelectedBank] =
+    useState<TransferBank>("BANK_A")
 
   const [sourceAccountId, setSourceAccountId] = useState("")
   const [destinationAccountId, setDestinationAccountId] = useState("")
   const [amount, setAmount] = useState("")
 
   const [createdTransfer, setCreatedTransfer] =
-    useState<InternalTransferResponse | null>(null)
+    useState<TransferResponse | null>(null)
+
+  const [createdTransferBank, setCreatedTransferBank] =
+    useState<TransferBank | null>(null)
 
   const [ambiguousRequest, setAmbiguousRequest] =
-    useState<CreateInternalTransferRequest | null>(null)
+    useState<PendingInternalTransfer | null>(null)
 
   const [submissionError, setSubmissionError] =
     useState<unknown>(null)
@@ -295,7 +333,13 @@ export function InternalTransferPage() {
   const [isAmbiguousOutcome, setIsAmbiguousOutcome] =
     useState(false)
 
-  const accounts = accountsQuery.data?.content ?? []
+  const sourceAccountsQuery =
+    selectedBank === "BANK_A"
+      ? bankAAccountsQuery
+      : bankBAccountsQuery
+
+  const accounts = sourceAccountsQuery.data?.content ?? []
+
   const eligibleAccounts = accounts.filter(isEligibleAccount)
 
   const selectedSourceAccount = eligibleAccounts.find(
@@ -341,6 +385,10 @@ export function InternalTransferPage() {
   const isFormLocked =
     isAmbiguousOutcome || createdTransfer !== null
 
+  const isTransferPending =
+    createTransferMutation.isPending ||
+    createBankBTransferMutation.isPending
+
   const isTransferReady =
     Boolean(selectedSourceAccount?.accountId) &&
     Boolean(selectedDestinationAccount?.accountId) &&
@@ -351,7 +399,7 @@ export function InternalTransferPage() {
     !isFormLocked
 
   async function sendTransferRequest(
-    request: CreateInternalTransferRequest,
+    pendingTransfer: PendingInternalTransfer,
   ) {
     if (submissionInFlight.current) {
       return
@@ -361,18 +409,29 @@ export function InternalTransferPage() {
     setSubmissionError(null)
 
     try {
-      const response =
-        await createTransferMutation.mutateAsync(request)
+      let response: TransferResponse
+
+      if (pendingTransfer.bank === "BANK_A") {
+        response = await createTransferMutation.mutateAsync(
+          pendingTransfer.request as CreateInternalTransferRequest,
+        )
+      } else {
+        response = await createBankBTransferMutation.mutateAsync(
+          pendingTransfer.request as BankBCreateInternalTransferRequest,
+        )
+      }
 
       setCreatedTransfer(response)
+      setCreatedTransferBank(pendingTransfer.bank)
       setAmbiguousRequest(null)
       setIsAmbiguousOutcome(false)
     } catch (error) {
       setSubmissionError(error)
 
       if (isAmbiguousTransferError(error)) {
-        // Request body and idempotency key are retained together.
-        setAmbiguousRequest(request)
+        // Banka ve ilk request body birlikte saklanır.
+        // Retry sırasında banka değiştirilemez.
+        setAmbiguousRequest(pendingTransfer)
         setIsAmbiguousOutcome(true)
       } else {
         setAmbiguousRequest(null)
@@ -390,32 +449,44 @@ export function InternalTransferPage() {
       !selectedDestinationAccount?.accountId ||
       !sourceCurrency ||
       isFormLocked ||
-      createTransferMutation.isPending
+      isTransferPending
     ) {
       return
     }
 
-    const request: CreateInternalTransferRequest = {
-      amount: parsedAmount,
-      currency: sourceCurrency,
-      fromAccountId: selectedSourceAccount.accountId,
-      toAccountId: selectedDestinationAccount.accountId,
-      idempotencyKey: crypto.randomUUID(),
+    const pendingTransfer: PendingInternalTransfer = {
+      bank: selectedBank,
+      request: {
+        amount: parsedAmount,
+        currency: sourceCurrency,
+        fromAccountId: selectedSourceAccount.accountId,
+        toAccountId: selectedDestinationAccount.accountId,
+        idempotencyKey: crypto.randomUUID(),
+      },
     }
 
-    void sendTransferRequest(request)
+    void sendTransferRequest(pendingTransfer)
   }
 
   function handleRetryAmbiguousTransfer() {
-    if (
-      !ambiguousRequest ||
-      createTransferMutation.isPending
-    ) {
+    if (!ambiguousRequest || isTransferPending) {
       return
     }
 
-    // Yeni UUID üretilmez. İlk POST isteğinin aynısı gönderilir.
+    // İlk istekte kullanılan banka, request body ve UUID aynen korunur.
     void sendTransferRequest(ambiguousRequest)
+  }
+
+  function handleSelectBank(bank: TransferBank) {
+    if (isFormLocked || isTransferPending || bank === selectedBank) {
+      return
+    }
+
+    setSelectedBank(bank)
+    setSourceAccountId("")
+    setDestinationAccountId("")
+    setAmount("")
+    setSubmissionError(null)
   }
 
   function handlePrepareAnotherTransfer() {
@@ -424,11 +495,13 @@ export function InternalTransferPage() {
     setAmount("")
 
     setCreatedTransfer(null)
+    setCreatedTransferBank(null)
     setAmbiguousRequest(null)
     setSubmissionError(null)
     setIsAmbiguousOutcome(false)
 
     createTransferMutation.reset()
+    createBankBTransferMutation.reset()
   }
 
   return (
@@ -459,31 +532,64 @@ export function InternalTransferPage() {
               </CardTitle>
 
               <CardDescription>
-                Transferin yapılacağı iki Bank A hesabını seçin.
-                Hesaplar yalnızca oturum açan kullanıcıya ait hesaplar
-                arasından listelenir.
+                {selectedBank === "BANK_A" ? "Bank A" : "Bank B"} içerisinde
+                transferin yapılacağı iki hesabı seçin. Yalnızca size ait,
+                aktif ve aynı para birimini kullanan hesaplar listelenir.
               </CardDescription>
             </CardHeader>
 
             <CardContent className="space-y-5">
-              {accountsQuery.isPending ? (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">
+                  Transfer yapılacak banka
+                </p>
+
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={selectedBank === "BANK_A" ? "default" : "outline"}
+                    disabled={isFormLocked || isTransferPending}
+                    onClick={() => handleSelectBank("BANK_A")}
+                  >
+                    Bank A
+                  </Button>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={selectedBank === "BANK_B" ? "default" : "outline"}
+                    disabled={isFormLocked || isTransferPending}
+                    onClick={() => handleSelectBank("BANK_B")}
+                  >
+                    Bank B
+                  </Button>
+                </div>
+
+                <p className="text-xs text-muted-foreground">
+                  Transfer yalnızca seçtiğiniz bankanın kendi hesapları arasında
+                  gerçekleştirilebilir.
+                </p>
+              </div>
+
+              {sourceAccountsQuery.isPending ? (
                 <AccountLoadingState />
-              ) : accountsQuery.isError ? (
+              ) : sourceAccountsQuery.isError ? (
                 <div className="space-y-3">
                   <p role="alert" className="text-sm text-destructive">
-                    {getAccountErrorMessage(accountsQuery.error)}
+                    {getAccountErrorMessage(sourceAccountsQuery.error)}
                   </p>
 
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={() => void accountsQuery.refetch()}
-                    disabled={accountsQuery.isFetching}
+                    onClick={() => void sourceAccountsQuery.refetch()}
+                    disabled={sourceAccountsQuery.isFetching}
                   >
                     <RefreshCw
                       className={`size-4 ${
-                        accountsQuery.isFetching ? "animate-spin" : ""
+                        sourceAccountsQuery.isFetching ? "animate-spin" : ""
                       }`}
                     />
                     Tekrar Dene
@@ -492,8 +598,9 @@ export function InternalTransferPage() {
               ) : eligibleAccounts.length < 2 ? (
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground">
-                    İç transfer yapabilmek için en az iki aktif Bank A
-                    hesabınız bulunmalıdır.
+                    İç transfer yapabilmek için en az iki aktif{" "}
+                    {selectedBank === "BANK_A" ? "Bank A" : "Bank B"} hesabınız
+                    bulunmalıdır.
                   </p>
 
                   <Button
@@ -771,9 +878,9 @@ export function InternalTransferPage() {
                   className="w-full"
                   variant="outline"
                   onClick={handleRetryAmbiguousTransfer}
-                  disabled={createTransferMutation.isPending}
+                  disabled={isTransferPending}
                 >
-                  {createTransferMutation.isPending ? (
+                  {isTransferPending ? (
                     <>
                       <RefreshCw className="size-4 animate-spin" />
                       Sonuç kontrol ediliyor...
@@ -795,8 +902,9 @@ export function InternalTransferPage() {
                 </CardTitle>
 
                 <CardDescription>
-                  Bank A hesaplarınız arasındaki para hareketi
-                  tamamlandı ve kayıt altına alındı.
+                  {createdTransferBank === "BANK_A" ? "Bank A" : "Bank B"}
+                  hesaplarınız arasındaki para hareketi tamamlandı ve kayıt
+                  altına alındı.
                 </CardDescription>
               </CardHeader>
 
@@ -875,11 +983,11 @@ export function InternalTransferPage() {
               className="w-full"
               disabled={
                 !isTransferReady ||
-                createTransferMutation.isPending
+                isTransferPending
               }
               onClick={handleCreateTransfer}
             >
-              {createTransferMutation.isPending ? (
+              {isTransferPending ? (
                 <>
                   <RefreshCw className="size-4 animate-spin" />
                   Transfer gerçekleştiriliyor...
@@ -911,8 +1019,8 @@ export function InternalTransferPage() {
         </aside>
       </div>
 
-      {accountsQuery.data &&
-        (accountsQuery.data.totalElements ?? 0) > accounts.length && (
+      {sourceAccountsQuery.data &&
+        (sourceAccountsQuery.data.totalElements ?? 0) > accounts.length && (
           <p role="status" className="text-xs text-muted-foreground">
             Hesap seçimi için ilk {ACCOUNT_PAGE_SIZE} hesabınız yüklendi.
             Görüntülenen hesap sayısı toplam hesap sayısından az.

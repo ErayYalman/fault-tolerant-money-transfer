@@ -86,6 +86,9 @@ class ApiGatewayRoutingIntegrationTest {
                                 "GATEWAY_PAYMENT_A_SERVICE_BASE_URL",
                                 () -> "http://127.0.0.1:" + UPSTREAM.getAddress().getPort());
                 registry.add(
+                                "GATEWAY_PAYMENT_B_SERVICE_BASE_URL",
+                                () -> "http://127.0.0.1:" + UPSTREAM.getAddress().getPort());
+                registry.add(
                                 "GATEWAY_RESPONSE_TIMEOUT",
                                 () -> "2000ms");
 
@@ -892,6 +895,69 @@ class ApiGatewayRoutingIntegrationTest {
                 }
 
                 assertThat(response.statusCode()).isEqualTo(503);
+                assertThat(REQUEST_COUNT.get()).isZero();
+        }
+
+        @Test
+        void shouldForwardBankBInternalTransferToPaymentB()
+                        throws Exception {
+
+                String requestBody = """
+                        {
+                          "amount": 150.00,
+                          "currency": "TRY",
+                          "fromAccountId": "11111111-1111-1111-1111-111111111111",
+                          "toAccountId": "22222222-2222-2222-2222-222222222222",
+                          "idempotencyKey": "gateway-bank-b-internal-transfer"
+                        }
+                        """;
+
+                HttpRequest request = HttpRequest.newBuilder()
+                                .uri(URI.create(
+                                                gatewayBaseUrl()
+                                                                + "/api/v1/bank-b/accounts/internal-transfers"))
+                                .header("Content-Type", "application/json")
+                                .header("Authorization", "Bearer customer-test-token")
+                                .timeout(Duration.ofSeconds(5))
+                                .POST(HttpRequest.BodyPublishers.ofString(requestBody))
+                                .build();
+
+                HttpResponse<String> response = httpClient.send(
+                                request,
+                                HttpResponse.BodyHandlers.ofString());
+
+                assertThat(response.statusCode()).isEqualTo(201);
+
+                assertThat(REQUEST_COUNT.get()).isEqualTo(1);
+                assertThat(LAST_METHOD.get()).isEqualTo("POST");
+
+                assertThat(LAST_PATH.get())
+                                .isEqualTo("/api/v1/bank-b/accounts/internal-transfers");
+
+                assertThat(LAST_BODY.get()).isEqualTo(requestBody);
+                assertThat(LAST_AUTHORIZATION.get())
+                                .isEqualTo("Bearer customer-test-token");
+        }
+
+        @Test
+        void shouldRejectBankBInternalTransferWithoutCustomerRole()
+                        throws Exception {
+
+                HttpRequest request = HttpRequest.newBuilder()
+                                .uri(URI.create(
+                                                gatewayBaseUrl()
+                                                                + "/api/v1/bank-b/accounts/internal-transfers"))
+                                .header("Content-Type", "application/json")
+                                .header("Authorization", "Bearer operations-test-token")
+                                .timeout(Duration.ofSeconds(5))
+                                .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                                .build();
+
+                HttpResponse<String> response = httpClient.send(
+                                request,
+                                HttpResponse.BodyHandlers.ofString());
+
+                assertThat(response.statusCode()).isEqualTo(403);
                 assertThat(REQUEST_COUNT.get()).isZero();
         }
 }

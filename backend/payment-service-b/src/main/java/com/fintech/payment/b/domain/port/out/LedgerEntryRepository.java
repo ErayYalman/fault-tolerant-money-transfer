@@ -2,8 +2,10 @@ package com.fintech.payment.b.domain.port.out;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import com.fintech.payment.b.domain.model.LedgerEntry;
+import com.fintech.payment.b.domain.model.LedgerEntryPage;
 
 public interface LedgerEntryRepository {
 
@@ -14,4 +16,10 @@ public interface LedgerEntryRepository {
             Instant toExclusive,
             int page,
             int size);
+
+    LedgerEntryPage findPageByAccountId(
+            UUID accountId,
+            int page,
+            int size
+    );
 }

@@ -9,6 +9,11 @@ apis:
     x-openapi-ts:
       output: ./src/types/generated/payment-a-api.ts
 
+  payment-b@v1:
+    root: http://localhost:8082/q/openapi
+    x-openapi-ts:
+      output: ./src/types/generated/payment-b-api.ts
+
   reconciliation@v1:
     root: http://localhost:8083/v3/api-docs
     x-openapi-ts:

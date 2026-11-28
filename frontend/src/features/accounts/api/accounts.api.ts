@@ -3,6 +3,10 @@ import type {
   operations as PaymentAOperations,
 } from "@/types/generated/payment-a-api"
 
+import type {
+  components as PaymentBComponents,
+} from "@/types/generated/payment-b-api"
+
 import type { ApiRequestOptions } from "@/lib/api/http-client"
 import { apiGet, apiPost } from "@/lib/api/http-client"
 import { buildQueryString } from "@/lib/api/query-params"
@@ -49,6 +53,48 @@ export type CreateInternalTransferRequest =
 export type InternalTransferResponse =
   InternalTransferOperation["responses"][201]["content"]["*/*"]
 
+export type BankBAccountSummary =
+  PaymentBComponents["schemas"]["AccountSummaryResponse"]
+
+export type BankBAccountPageResponse =
+  PaymentBComponents["schemas"]["AccountPageResponse"]
+
+export type BankBLedgerEntry =
+  PaymentBComponents["schemas"]["LedgerEntryResponse"]
+
+export type BankBLedgerPageResponse =
+  PaymentBComponents["schemas"]["LedgerEntryPageResponse"]
+
+export type BankBCreateInternalTransferRequest =
+  PaymentBComponents["schemas"]["CreateInternalTransferRequest"]
+
+export type BankBInternalTransferResponse = {
+  transferId: string
+  correlationId: string
+  fromAccountId: string
+  toAccountId: string
+  amount: number
+  currency: string
+  status: string
+  replayed: boolean
+  createdAt: string
+}
+
+export interface BankBAccountListQuery {
+  page?: number
+  size?: number
+}
+
+export interface BankBAccountLedgerQuery {
+  page?: number
+  size?: number
+}
+
+export type BankBAccountRequestOptions = Omit<
+  ApiRequestOptions,
+  "method" | "body"
+>
+
 /**
  * Authenticated customer's Bank A accounts.
  */
@@ -90,6 +136,51 @@ export function createInternalTransfer(
     InternalTransferResponse
   >(
     "/api/v1/accounts/internal-transfers",
+    request,
+  )
+}
+
+/**
+ * Authenticated customer's Bank B accounts.
+ */
+export function listBankBAccounts(
+  query: BankBAccountListQuery = {},
+  options: BankBAccountRequestOptions = {},
+): Promise<BankBAccountPageResponse> {
+  return apiGet<BankBAccountPageResponse>(
+    `/api/v1/bank-b/accounts${buildQueryString(query)}`,
+    options,
+  )
+}
+
+/**
+ * Paginated ledger entries for an owned Bank B account.
+ */
+export function getBankBAccountLedger(
+  accountId: string,
+  query: BankBAccountLedgerQuery = {},
+  options: BankBAccountRequestOptions = {},
+): Promise<BankBLedgerPageResponse> {
+  return apiGet<BankBLedgerPageResponse>(
+    `/api/v1/bank-b/accounts/${encodeURIComponent(accountId)}/ledger${buildQueryString(query)}`,
+    options,
+  )
+}
+
+/**
+ * Transfer money between two customer-owned Bank B accounts.
+ *
+ * The same request body and idempotency key must be reused
+ * after an ambiguous response.
+ */
+export function createBankBInternalTransfer(
+  request: BankBCreateInternalTransferRequest,
+): Promise<BankBInternalTransferResponse> {
+  return apiPost<
+    BankBCreateInternalTransferRequest,
+    BankBInternalTransferResponse
+  >(
+    "/api/v1/bank-b/accounts/internal-transfers",
     request,
   )
 }

@@ -3,8 +3,10 @@ package com.fintech.payment.b.infrastructure.persistence.adapter;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 import com.fintech.payment.b.domain.model.LedgerEntry;
+import com.fintech.payment.b.domain.model.LedgerEntryPage;
 import com.fintech.payment.b.domain.port.out.LedgerEntryRepository;
 import com.fintech.payment.b.infrastructure.persistence.mapper.LedgerEntryPersistenceMapper;
 import com.fintech.payment.b.infrastructure.persistence.repository.LedgerEntryPanacheRepository;
@@ -46,5 +48,33 @@ public class LedgerEntryPersistenceAdapter implements LedgerEntryRepository {
                 .stream()
                 .map(mapper::toDomain)
                 .toList();
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.SUPPORTS)
+    public LedgerEntryPage findPageByAccountId(
+            UUID accountId,
+            int page,
+            int size
+    ) {
+        List<LedgerEntry> entries =
+                repository.findPageByAccountId(accountId, page, size)
+                        .stream()
+                        .map(mapper::toDomain)
+                        .toList();
+
+        long totalElements = repository.countByAccountId(accountId);
+
+        int totalPages = totalElements == 0
+                ? 0
+                : (int) ((totalElements + size - 1) / size);
+
+        return new LedgerEntryPage(
+                entries,
+                page,
+                size,
+                totalElements,
+                totalPages
+        );
     }
 }

@@ -130,6 +130,17 @@ public class GatewaySecurityConfiguration {
                                                 .hasRole("CUSTOMER")
 
                                                 .pathMatchers(
+                                                                HttpMethod.POST,
+                                                                "/api/v1/bank-b/accounts/internal-transfers")
+                                                .hasRole("CUSTOMER")
+
+                                                .pathMatchers(
+                                                                HttpMethod.GET,
+                                                                "/api/v1/bank-b/accounts",
+                                                                "/api/v1/bank-b/accounts/**")
+                                                .hasRole("CUSTOMER")
+
+                                                .pathMatchers(
                                                                 HttpMethod.GET,
                                                                 "/api/v1/recipients",
                                                                 "/api/v1/recipients/**")

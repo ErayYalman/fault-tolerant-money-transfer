@@ -34,8 +34,7 @@ import jakarta.inject.Inject;
 @QuarkusTestResource(PaymentBPostgresTestResource.class)
 class RecipientAccountLookupApiIntegrationTest {
 
-    private static final UUID RECIPIENT_ACCOUNT_ID =
-            UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID RECIPIENT_ACCOUNT_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
 
     private static final String RECIPIENT_ACCOUNT_NUMBER = "BANK-B-RECIPIENT-001";
 
@@ -153,13 +152,14 @@ class RecipientAccountLookupApiIntegrationTest {
                                 INSERT INTO accounts (
                                     id,
                                     account_number,
+                                    owner_subject,
                                     balance,
                                     currency,
                                     status,
                                     version,
                                     updated_at
                                 )
-                                VALUES (?, ?, ?, 'TRY', 'ACTIVE', 0, NOW())
+                                VALUES (?, ?, '__legacy_unowned__', ?, 'TRY', 'ACTIVE', 0, NOW())
                                 """)) {
 
             statement.setObject(1, RECIPIENT_ACCOUNT_ID);

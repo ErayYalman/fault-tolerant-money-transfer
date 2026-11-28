@@ -12,7 +12,11 @@ import { Link } from "react-router"
 
 import { ApiAuthenticationError, ApiError, ApiNetworkError, ApiTimeoutError } from "@/lib/api/api-error"
 import { useAccounts } from "@/features/accounts/hooks/useAccounts"
-import type { AccountSummary } from "@/features/accounts/api/accounts.api"
+import { useBankBAccounts } from "@/features/accounts/hooks/useBankBAccounts"
+import type {
+  AccountSummary,
+  BankBAccountSummary,
+} from "@/features/accounts/api/accounts.api"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -26,6 +30,16 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 
 const PAGE_SIZE = 12
+
+const API_PAGE_SIZE = 100
+
+type BankType = "BANK_A" | "BANK_B"
+type BankFilter = "ALL" | BankType
+
+type CustomerAccount = {
+  bank: BankType
+  account: AccountSummary | BankBAccountSummary
+}
 
 const accountStatusLabels: Record<
   string,
@@ -122,7 +136,19 @@ function AccountStatus({ status }: { status: string | undefined }) {
   )
 }
 
-function AccountCard({ account }: { account: AccountSummary }) {
+function AccountCard({
+  account,
+  bank,
+}: {
+  account: AccountSummary | BankBAccountSummary
+  bank: BankType
+}) {
+  const bankLabel = bank === "BANK_A" ? "Bank A" : "Bank B"
+  const bankColor =
+    bank === "BANK_A"
+      ? "bg-primary/10 text-primary"
+      : "bg-blue-100 text-blue-800"
+
   return (
     <Card className="shadow-none transition-shadow hover:shadow-sm">
       <CardHeader className="flex flex-row items-start justify-between gap-3">
@@ -133,7 +159,7 @@ function AccountCard({ account }: { account: AccountSummary }) {
 
           <div className="min-w-0">
             <CardTitle className="text-sm">
-              Bank A hesabı
+              {bankLabel} hesabı
             </CardTitle>
 
             <CardDescription className="mt-1 truncate font-mono text-xs">
@@ -146,6 +172,12 @@ function AccountCard({ account }: { account: AccountSummary }) {
       </CardHeader>
 
       <CardContent className="space-y-3">
+        <div className="flex items-center justify-between">
+          <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${bankColor}`}>
+            {bankLabel}
+          </span>
+        </div>
+
         <div className="border-t border-border/70 pt-4">
           <p className="text-xs font-medium text-muted-foreground">
             Kullanılabilir bakiye
@@ -174,7 +206,7 @@ function AccountCard({ account }: { account: AccountSummary }) {
             variant="ghost"
             render={
               <Link
-                to={`/accounts/${encodeURIComponent(account.accountId)}/ledger`}
+                to={`/accounts/${encodeURIComponent(account.accountId)}/ledger?bank=${bank === "BANK_A" ? "bank-a" : "bank-b"}`}
                 state={{
                   accountNumber: account.accountNumber,
                   currency: account.currency,
@@ -225,12 +257,74 @@ function AccountLoadingState() {
 
 export function AccountsPage() {
   const [page, setPage] = useState(0)
+  const [selectedBank, setSelectedBank] = useState<BankFilter>("ALL")
 
-  const accountsQuery = useAccounts(page, PAGE_SIZE)
+  const accountsQuery = useAccounts(0, API_PAGE_SIZE)
+  const bankBAccountsQuery = useBankBAccounts(0, API_PAGE_SIZE)
 
-  const accounts = accountsQuery.data?.content ?? []
-  const totalElements = accountsQuery.data?.totalElements ?? 0
-  const totalPages = accountsQuery.data?.totalPages ?? 0
+  const bankAAccounts = accountsQuery.data?.content ?? []
+  const bankBAccounts = bankBAccountsQuery.data?.content ?? []
+
+  const totalBankAAccounts =
+    accountsQuery.data?.totalElements ?? bankAAccounts.length
+
+  const totalBankBAccounts =
+    bankBAccountsQuery.data?.totalElements ?? bankBAccounts.length
+
+  const allAccounts: CustomerAccount[] = [
+    ...bankAAccounts.map((account) => ({
+      bank: "BANK_A" as const,
+      account,
+    })),
+    ...bankBAccounts.map((account) => ({
+      bank: "BANK_B" as const,
+      account,
+    })),
+  ].sort((first, second) => {
+    if (first.bank !== second.bank) {
+      return first.bank === "BANK_A" ? -1 : 1
+    }
+
+    return (first.account.accountNumber ?? "").localeCompare(
+      second.account.accountNumber ?? "",
+      "tr",
+    )
+  })
+
+  const filteredAccounts =
+    selectedBank === "ALL"
+      ? allAccounts
+      : allAccounts.filter((item) => item.bank === selectedBank)
+
+  const totalElements =
+    selectedBank === "BANK_A"
+      ? totalBankAAccounts
+      : selectedBank === "BANK_B"
+        ? totalBankBAccounts
+        : totalBankAAccounts + totalBankBAccounts
+
+  const totalPages = Math.ceil(filteredAccounts.length / PAGE_SIZE)
+
+  const visibleAccounts = filteredAccounts.slice(
+    page * PAGE_SIZE,
+    (page + 1) * PAGE_SIZE,
+  )
+
+  const isFetching =
+    accountsQuery.isFetching || bankBAccountsQuery.isFetching
+
+  const isPending =
+    accountsQuery.isPending || bankBAccountsQuery.isPending
+
+  function selectBank(bank: BankFilter) {
+    setSelectedBank(bank)
+    setPage(0)
+  }
+
+  function refreshAccounts() {
+    void accountsQuery.refetch()
+    void bankBAccountsQuery.refetch()
+  }
 
   return (
     <div className="space-y-8">
@@ -245,8 +339,8 @@ export function AccountsPage() {
           </h1>
 
           <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-            Bank A hesaplarınızı, güncel bakiyelerinizi ve hesap durumlarınızı
-            görüntüleyin.
+            Bank A ve Bank B hesaplarınızı, güncel bakiyelerinizi ve
+            hesap hareketlerinizi tek yerden görüntüleyin.
           </p>
         </div>
 
@@ -263,65 +357,69 @@ export function AccountsPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => void accountsQuery.refetch()}
-            disabled={accountsQuery.isFetching}
+            onClick={refreshAccounts}
+            disabled={isFetching}
           >
             <RefreshCw
-              className={`size-4 ${
-                accountsQuery.isFetching ? "animate-spin" : ""
-              }`}
+              className={`size-4 ${isFetching ? "animate-spin" : ""}`}
             />
             Yenile
           </Button>
         </div>
       </section>
 
-      {accountsQuery.isPending ? (
-        <AccountLoadingState />
-      ) : accountsQuery.isError ? (
+      {accountsQuery.isError && (
         <Card className="border-destructive/30 shadow-none">
-          <CardContent className="flex min-h-64 flex-col items-center justify-center px-6 py-10 text-center">
-            <div className="mb-4 flex size-12 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
-              <WalletCards className="size-6" />
+          <CardContent className="flex items-center justify-between gap-4 py-4">
+            <div>
+              <p className="text-sm font-semibold">
+                Bank A hesapları yüklenemedi
+              </p>
+
+              <p className="mt-1 text-sm text-muted-foreground">
+                {getErrorMessage(accountsQuery.error)}
+              </p>
             </div>
 
-            <h2 className="text-base font-semibold">
-              Hesap bilgileri yüklenemedi
-            </h2>
-
-            <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-              {getErrorMessage(accountsQuery.error)}
-            </p>
-
             <Button
-              className="mt-5"
+              size="sm"
               variant="outline"
               onClick={() => void accountsQuery.refetch()}
               disabled={accountsQuery.isFetching}
             >
-              <RefreshCw className="size-4" />
-              Tekrar Dene
+              Tekrar dene
             </Button>
           </CardContent>
         </Card>
-      ) : accounts.length === 0 ? (
-        <Card className="border-dashed shadow-none">
-          <CardContent className="flex min-h-72 flex-col items-center justify-center px-6 py-12 text-center">
-            <div className="mb-4 flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <WalletCards className="size-6" />
+      )}
+
+      {bankBAccountsQuery.isError && (
+        <Card className="border-destructive/30 shadow-none">
+          <CardContent className="flex items-center justify-between gap-4 py-4">
+            <div>
+              <p className="text-sm font-semibold">
+                Bank B hesapları yüklenemedi
+              </p>
+
+              <p className="mt-1 text-sm text-muted-foreground">
+                {getErrorMessage(bankBAccountsQuery.error)}
+              </p>
             </div>
 
-            <h2 className="text-base font-semibold">
-              Henüz hesabınız bulunmuyor
-            </h2>
-
-            <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-              Bu kullanıcıya ait görüntülenebilir bir Bank A hesabı
-              bulunamadı. Hesaplar yalnızca oturum açan kullanıcıya ait
-              olduklarında listelenir.
-            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void bankBAccountsQuery.refetch()}
+              disabled={bankBAccountsQuery.isFetching}
+            >
+              Tekrar dene
+            </Button>
           </CardContent>
         </Card>
+      )}
+
+      {isPending ? (
+        <AccountLoadingState />
       ) : (
         <>
           <section className="grid gap-4 sm:grid-cols-2">
@@ -337,7 +435,11 @@ export function AccountsPage() {
                   </p>
 
                   <p className="mt-1 text-2xl font-semibold tabular-nums">
-                    {totalElements}
+                    {totalBankAAccounts + totalBankBAccounts}
+                  </p>
+
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Her iki bankadaki hesaplar
                   </p>
                 </div>
               </CardContent>
@@ -345,68 +447,139 @@ export function AccountsPage() {
 
             <Card className="shadow-none">
               <CardContent className="flex items-center gap-4">
-                <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <div className="flex size-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                   <Landmark className="size-5" />
                 </div>
 
                 <div>
                   <p className="text-sm text-muted-foreground">
-                    Bu sayfada görüntülenen
+                    Görüntülenen hesap
                   </p>
 
                   <p className="mt-1 text-2xl font-semibold tabular-nums">
-                    {accounts.length}
+                    {visibleAccounts.length}
+                  </p>
+
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {totalElements} kayıt · Seçili banka filtresi
                   </p>
                 </div>
               </CardContent>
             </Card>
           </section>
 
-          <section
-            aria-label="Banka hesapları"
-            className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
-          >
-            {accounts.map((account, index) => (
-              <AccountCard
-                key={
-                  account.accountId ??
-                  `${account.accountNumber ?? "account"}-${index}`
-                }
-                account={account}
-              />
-            ))}
+          <section className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={selectedBank === "ALL" ? "default" : "outline"}
+              onClick={() => selectBank("ALL")}
+            >
+              Tüm bankalar
+            </Button>
+
+            <Button
+              size="sm"
+              variant={selectedBank === "BANK_A" ? "default" : "outline"}
+              onClick={() => selectBank("BANK_A")}
+            >
+              Bank A
+              <span className="ml-1 opacity-70">
+                ({totalBankAAccounts})
+              </span>
+            </Button>
+
+            <Button
+              size="sm"
+              variant={selectedBank === "BANK_B" ? "default" : "outline"}
+              onClick={() => selectBank("BANK_B")}
+            >
+              Bank B
+              <span className="ml-1 opacity-70">
+                ({totalBankBAccounts})
+              </span>
+            </Button>
           </section>
 
-          {totalPages > 1 && (
-            <div className="flex flex-col items-center justify-between gap-3 border-t border-border/70 pt-5 sm:flex-row">
-              <p className="text-xs text-muted-foreground">
-                Toplam {totalElements} hesap · Sayfa {page + 1} / {totalPages}
-              </p>
+          {(totalBankAAccounts > bankAAccounts.length ||
+            totalBankBAccounts > bankBAccounts.length) && (
+            <p className="text-xs leading-5 text-muted-foreground">
+              Her banka için ilk 100 hesap yüklendi. Daha fazla hesabınız
+              bulunuyorsa bu ekranda yalnızca ilk 100 hesap gösterilir.
+            </p>
+          )}
 
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page === 0 || accountsQuery.isFetching}
-                  onClick={() => setPage((current) => current - 1)}
-                >
-                  <ChevronLeft className="size-4" />
-                  Önceki
-                </Button>
+          {visibleAccounts.length === 0 ? (
+            <Card className="border-dashed shadow-none">
+              <CardContent className="flex min-h-72 flex-col items-center justify-center px-6 py-12 text-center">
+                <div className="mb-4 flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <WalletCards className="size-6" />
+                </div>
 
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={
-                    page + 1 >= totalPages || accountsQuery.isFetching
-                  }
-                  onClick={() => setPage((current) => current + 1)}
-                >
-                  Sonraki
-                  <ChevronRight className="size-4" />
-                </Button>
-              </div>
-            </div>
+                <h2 className="text-base font-semibold">
+                  {selectedBank === "ALL"
+                    ? "Henüz hesabınız bulunmuyor"
+                    : `${selectedBank === "BANK_A" ? "Bank A" : "Bank B"} hesabınız bulunmuyor`}
+                </h2>
+
+                <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
+                  Seçili banka için görüntülenebilir bir hesabınız
+                  bulunamadı. Hesaplar yalnızca oturum açan kullanıcıya
+                  ait olduklarında listelenir.
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <>
+              <section
+                aria-label="Banka hesapları"
+                className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+              >
+                {visibleAccounts.map(({ bank, account }, index) => (
+                  <AccountCard
+                    key={`${bank}-${account.accountId ?? account.accountNumber ?? index}`}
+                    account={account}
+                    bank={bank}
+                  />
+                ))}
+              </section>
+
+              {totalPages > 1 && (
+                <div className="flex flex-col items-center justify-between gap-3 border-t border-border/70 pt-5 sm:flex-row">
+                  <p className="text-xs text-muted-foreground">
+                    Toplam {filteredAccounts.length} yüklenmiş hesap ·
+                    Sayfa {page + 1} / {totalPages}
+                  </p>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page === 0}
+                      onClick={() =>
+                        setPage((current) => Math.max(0, current - 1))
+                      }
+                    >
+                      <ChevronLeft className="size-4" />
+                      Önceki
+                    </Button>
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page + 1 >= totalPages}
+                      onClick={() =>
+                        setPage((current) =>
+                          Math.min(totalPages - 1, current + 1),
+                        )
+                      }
+                    >
+                      Sonraki
+                      <ChevronRight className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </>
       )}

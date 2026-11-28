@@ -386,6 +386,9 @@ services:
       # Transfer Service recipient lookup authorization
       PAYMENT_B_RECIPIENT_LOOKUP_AUTHORIZED_PARTY: transfer-service-client
 
+      # Customer authorization
+      PAYMENT_B_CUSTOMER_AUTHORIZED_PARTY: money-transfer-web
+
     ports:
       - "${PAYMENT_B_HOST_BIND:-127.0.0.1}:${PAYMENT_B_HOST_PORT:-8082}:8082"
 
@@ -491,6 +494,7 @@ services:
       # Internal service routes
       GATEWAY_TRANSFER_SERVICE_BASE_URL: http://transfer-service:8080
       GATEWAY_PAYMENT_A_SERVICE_BASE_URL: http://payment-service-a:8081
+      GATEWAY_PAYMENT_B_SERVICE_BASE_URL: http://payment-service-b:8082
       GATEWAY_RECONCILIATION_SERVICE_BASE_URL: http://reconciliation-service:8083
 
       # HTTP client
@@ -508,6 +512,8 @@ services:
       transfer-service:
         condition: service_started
       payment-service-a:
+        condition: service_started
+      payment-service-b:
         condition: service_started
       reconciliation-service:
         condition: service_started

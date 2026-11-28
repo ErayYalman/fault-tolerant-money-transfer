@@ -100,6 +100,7 @@ class AccountPersistenceIntegrationTest {
 
         assertEquals(accountId, account.getId());
         assertEquals("E2E-" + accountId, account.getAccountNumber());
+        assertEquals("__legacy_unowned__", account.getOwnerSubject());
         assertMoney("75.00", account.getBalance());
         assertEquals("TRY", account.getCurrency());
         assertEquals(AccountStatus.ACTIVE, account.getStatus());
@@ -147,13 +148,14 @@ class AccountPersistenceIntegrationTest {
                                 INSERT INTO accounts (
                                     id,
                                     account_number,
+                                    owner_subject,
                                     balance,
                                     currency,
                                     status,
                                     version,
                                     updated_at
                                 )
-                                VALUES (?, ?, ?, 'TRY', ?, 0, ?)
+                                VALUES (?, ?, '__legacy_unowned__', ?, 'TRY', ?, 0, ?)
                                 """)) {
 
             statement.setObject(1, accountId);

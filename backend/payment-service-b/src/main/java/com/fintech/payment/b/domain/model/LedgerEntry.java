@@ -37,10 +37,22 @@ public record LedgerEntry(
                     "ledger balances must not be negative");
         }
 
-        if (entryType == LedgerEntryType.CREDIT
-                && balanceBefore.add(amount).compareTo(balanceAfter) != 0) {
-            throw new IllegalArgumentException(
-                    "CREDIT balanceAfter must equal balanceBefore + amount");
+        switch (entryType) {
+            case DEBIT -> {
+                if (balanceBefore.subtract(amount).compareTo(balanceAfter) != 0) {
+                    throw new IllegalArgumentException(
+                            "DEBIT balanceAfter must equal balanceBefore - amount"
+                    );
+                }
+            }
+
+            case CREDIT, REVERSAL -> {
+                if (balanceBefore.add(amount).compareTo(balanceAfter) != 0) {
+                    throw new IllegalArgumentException(
+                            entryType + " balanceAfter must equal balanceBefore + amount"
+                    );
+                }
+            }
         }
     }
 }

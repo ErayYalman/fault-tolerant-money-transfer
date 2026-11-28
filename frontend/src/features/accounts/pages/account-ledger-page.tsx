@@ -17,7 +17,11 @@ import {
 } from "@/lib/api/api-error"
 
 import { useAccountLedger } from "@/features/accounts/hooks/useAccountLedger"
-import type { LedgerEntry } from "@/features/accounts/api/accounts.api"
+import { useBankBAccountLedger } from "@/features/accounts/hooks/useBankBAccountLedger"
+import type {
+  BankBLedgerEntry,
+  LedgerEntry,
+} from "@/features/accounts/api/accounts.api"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -210,7 +214,7 @@ function LedgerEntryCard({
   entry,
   currency,
 }: {
-  entry: LedgerEntry
+  entry: LedgerEntry | BankBLedgerEntry
   currency: string | undefined
 }) {
   const isIncoming =
@@ -333,11 +337,25 @@ export function AccountLedgerPage() {
 
   const currency = getCurrency(navigationState.currency)
 
-  const ledgerQuery = useAccountLedger(
-    accountId,
+  const requestedBank = new URLSearchParams(location.search).get("bank")
+  const bank = requestedBank === "bank-b" ? "BANK_B" : "BANK_A"
+
+  const bankALedgerQuery = useAccountLedger(
+    bank === "BANK_A" ? accountId : undefined,
     page,
     PAGE_SIZE,
   )
+
+  const bankBLedgerQuery = useBankBAccountLedger(
+    bank === "BANK_B" ? accountId : undefined,
+    page,
+    PAGE_SIZE,
+  )
+
+  const ledgerQuery =
+    bank === "BANK_B"
+      ? bankBLedgerQuery
+      : bankALedgerQuery
 
   const entries = ledgerQuery.data?.content ?? []
   const totalElements = ledgerQuery.data?.totalElements ?? 0
@@ -381,7 +399,7 @@ export function AccountLedgerPage() {
           </p>
 
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            Hesap hareketleri
+            {bank === "BANK_A" ? "Bank A" : "Bank B"} hesap hareketleri
           </h1>
 
           <p className="text-sm text-muted-foreground">

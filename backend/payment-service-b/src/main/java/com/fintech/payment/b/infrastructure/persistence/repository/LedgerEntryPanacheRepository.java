@@ -28,4 +28,21 @@ public class LedgerEntryPanacheRepository
                 .page(Page.of(page, size))
                 .list();
     }
+
+    public List<LedgerEntryJpaEntity> findPageByAccountId(
+            UUID accountId,
+            int page,
+            int size
+    ) {
+        return find(
+                "accountId = ?1 order by createdAt desc, id desc",
+                accountId
+        )
+                .page(Page.of(page, size))
+                .list();
+    }
+
+    public long countByAccountId(UUID accountId) {
+        return count("accountId = ?1", accountId);
+    }
 }

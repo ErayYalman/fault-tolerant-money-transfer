@@ -34,7 +34,8 @@ class PaymentBDatabaseMigrationTest {
                           'accounts',
                           'ledger_entries',
                           'inbox_messages',
-                          'outbox_events'
+                          'outbox_events',
+                          'internal_transfers'
                       )
                     """
             );
@@ -42,9 +43,9 @@ class PaymentBDatabaseMigrationTest {
 
                 resultSet.next();
                 assertEquals(
-                        4,
+                        5,
                         resultSet.getInt(1),
-                        "All four Bank B tables must exist"
+                        "All five Bank B tables must exist"
                 );
             }
 
@@ -63,6 +64,24 @@ class PaymentBDatabaseMigrationTest {
                         1,
                         resultSet.getInt(1),
                         "Flyway V1 migration must be applied successfully"
+                );
+            }
+
+            try (PreparedStatement statement = connection.prepareStatement(
+                    """
+                    SELECT COUNT(*)
+                    FROM flyway_schema_history
+                    WHERE version = '3'
+                      AND success = TRUE
+                    """
+            );
+                 ResultSet resultSet = statement.executeQuery()) {
+
+                resultSet.next();
+                assertEquals(
+                        1,
+                        resultSet.getInt(1),
+                        "Flyway V3 migration must be applied successfully"
                 );
             }
         }

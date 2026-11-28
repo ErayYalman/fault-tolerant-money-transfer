@@ -170,11 +170,14 @@ class LedgerReadOnlyApiIntegrationTest {
                                 INSERT INTO accounts (
                                     id,
                                     account_number,
+                                    owner_subject,
                                     balance,
                                     currency,
-                                    status
+                                    status,
+                                    version,
+                                    updated_at
                                 )
-                                VALUES (?, ?, ?, 'TRY', 'ACTIVE')
+                                VALUES (?, ?, '__legacy_unowned__', ?, 'TRY', 'ACTIVE', 0, NOW())
                                 """)) {
 
             statement.setObject(1, accountId);

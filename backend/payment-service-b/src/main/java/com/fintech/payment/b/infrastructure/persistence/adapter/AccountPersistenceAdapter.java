@@ -1,16 +1,19 @@
 package com.fintech.payment.b.infrastructure.persistence.adapter;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
 import com.fintech.payment.b.domain.model.Account;
+import com.fintech.payment.b.domain.model.AccountPage;
 import com.fintech.payment.b.domain.port.out.AccountRepository;
 import com.fintech.payment.b.infrastructure.persistence.entity.AccountJpaEntity;
 import com.fintech.payment.b.infrastructure.persistence.mapper.AccountPersistenceMapper;
 import com.fintech.payment.b.infrastructure.persistence.repository.AccountPanacheRepository;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.transaction.Transactional;
 
@@ -36,6 +39,61 @@ public class AccountPersistenceAdapter implements AccountRepository {
         // findById yerine findByIdOptional kullanıyoruz
         return repository.findByIdOptional(accountId)
                 .map(mapper::toDomain);
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.MANDATORY)
+    public List<Account> findAllByIdsForUpdate(List<UUID> accountIds) {
+        Objects.requireNonNull(accountIds, "accountIds must not be null");
+
+        List<UUID> distinctAccountIds = accountIds.stream()
+                .map(id -> Objects.requireNonNull(id, "account ID must not be null"))
+                .distinct()
+                .sorted()
+                .toList();
+
+        if (distinctAccountIds.isEmpty()) {
+            return List.of();
+        }
+
+        return repository.find(
+                        "id in ?1 order by id asc",
+                        distinctAccountIds
+                )
+                .withLock(LockModeType.PESSIMISTIC_WRITE)
+                .list()
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.SUPPORTS)
+    public AccountPage findAllByOwnerSubject(
+            String ownerSubject,
+            int page,
+            int size
+    ) {
+        Objects.requireNonNull(ownerSubject, "ownerSubject must not be null");
+
+        List<AccountJpaEntity> entities =
+                repository.findByOwnerSubject(ownerSubject, page, size);
+
+        long totalElements = repository.countByOwnerSubject(ownerSubject);
+
+        int totalPages = totalElements == 0
+                ? 0
+                : (int) ((totalElements + size - 1) / size);
+
+        return new AccountPage(
+                entities.stream()
+                        .map(mapper::toDomain)
+                        .toList(),
+                page,
+                size,
+                totalElements,
+                totalPages
+        );
     }
 
     @Override

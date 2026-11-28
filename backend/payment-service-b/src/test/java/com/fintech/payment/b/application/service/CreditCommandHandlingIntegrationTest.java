@@ -278,13 +278,14 @@ class CreditCommandHandlingIntegrationTest {
                                 INSERT INTO accounts (
                                     id,
                                     account_number,
+                                    owner_subject,
                                     balance,
                                     currency,
                                     status,
                                     version,
                                     updated_at
                                 )
-                                VALUES (?, ?, ?, 'TRY', ?, 0, ?)
+                                VALUES (?, ?, '__legacy_unowned__', ?, 'TRY', ?, 0, ?)
                                 """)) {
 
             statement.setObject(1, accountId);

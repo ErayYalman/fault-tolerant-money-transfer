@@ -70,6 +70,11 @@ spring:
               predicates:
                 - Path=/api/v1/accounts,/api/v1/accounts/**
 
+            - id: payment-service-b-customer
+              uri: ${GATEWAY_PAYMENT_B_SERVICE_BASE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/bank-b/accounts,/api/v1/bank-b/accounts/**
+
 app:
   cors:
     allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
