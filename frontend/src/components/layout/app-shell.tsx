@@ -49,7 +49,7 @@ export function AppShell() {
     <SidebarProvider defaultOpen>
       <AppSidebar />
 
-      <SidebarInset className="min-h-svh bg-muted/40">
+      <SidebarInset className="min-h-svh">
         <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center border-b border-border/80 bg-background/90 px-4 backdrop-blur sm:px-6">
           <SidebarTrigger className="-ml-1" />
 

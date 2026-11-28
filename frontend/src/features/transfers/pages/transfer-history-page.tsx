@@ -198,7 +198,8 @@ function TransferCard({
   transfer: TransferResponse
 }) {
   const status = getStatusPresentation(transfer.status)
-  const date = transfer.createdAt ?? transfer.startedAt ?? transfer.updatedAt
+  const date =
+    transfer.createdAt ?? transfer.startedAt ?? transfer.updatedAt
 
   const sourceBankLabel =
     transfer.sourceBank === "BANK_B" ? "Bank B" : "Bank A"
@@ -207,79 +208,84 @@ function TransferCard({
     transfer.destinationBank === "BANK_A" ? "Bank A" : "Bank B"
 
   return (
-    <Card className="shadow-none">
+    <Card className="border-border/70 shadow-sm transition-shadow duration-200 hover:shadow-md">
       <CardContent className="space-y-4 py-5">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <ArrowUpRight className="size-5" />
             </div>
 
             <div className="min-w-0">
-              <p className="text-sm font-semibold">
+              <p className="text-sm font-semibold tracking-tight">
                 {sourceBankLabel} → {destinationBankLabel} transferi
               </p>
 
-              <p className="mt-1 text-xs text-muted-foreground">
-                {formatDate(date)}
-              </p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1">
+                  <CalendarClock className="size-3.5" />
+                  {formatDate(date)}
+                </span>
 
-              <p
-                className="mt-1 break-all font-mono text-xs text-muted-foreground"
-                title={transfer.transferId}
-              >
-                İşlem: {getShortId(transfer.transferId)}
-              </p>
+                <span aria-hidden="true">·</span>
+
+                <span
+                  className="font-mono"
+                  title={transfer.transferId}
+                >
+                  İşlem: {getShortId(transfer.transferId)}
+                </span>
+              </div>
             </div>
           </div>
 
           <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
             <span
-              className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${status.className}`}
+              className={`inline-flex w-fit items-center rounded-full px-3 py-1.5 text-xs font-semibold ${status.className}`}
             >
               {status.label}
             </span>
 
-            <p className="text-lg font-semibold tabular-nums">
+            <p className="text-xl font-bold tracking-tight tabular-nums">
               {formatMoney(transfer.amount, transfer.currency)}
             </p>
           </div>
         </div>
 
-        <div className="grid gap-4 rounded-xl bg-muted/40 p-4 sm:grid-cols-3">
-          <div>
-            <p className="text-xs text-muted-foreground">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="min-w-0 rounded-xl border border-border/60 bg-muted/30 p-3">
+            <p className="text-[11px] font-medium text-muted-foreground">
               Kaynak hesap · {sourceBankLabel}
             </p>
 
             <p
-              className="mt-1 break-all font-mono text-sm font-medium"
+              className="mt-2 break-all font-mono text-sm font-semibold"
               title={transfer.fromAccountId}
             >
               {getShortId(transfer.fromAccountId)}
             </p>
           </div>
 
-          <div>
-            <p className="text-xs text-muted-foreground">
+          <div className="min-w-0 rounded-xl border border-border/60 bg-muted/30 p-3">
+            <p className="text-[11px] font-medium text-muted-foreground">
               Alıcı hesap · {destinationBankLabel}
             </p>
 
             <p
-              className="mt-1 break-all font-mono text-sm font-medium"
+              className="mt-2 break-all font-mono text-sm font-semibold"
               title={transfer.toAccountId}
             >
               {getShortId(transfer.toAccountId)}
             </p>
           </div>
 
-          <div>
-            <p className="text-xs text-muted-foreground">
+          <div className="min-w-0 rounded-xl border border-border/60 bg-muted/30 p-3">
+            <p className="text-[11px] font-medium text-muted-foreground">
               Correlation ID
             </p>
 
             <p
-              className="mt-1 break-all font-mono text-sm font-medium"
+              className="mt-2 break-all font-mono text-sm font-semibold"
               title={transfer.correlationId}
             >
               {getShortId(transfer.correlationId)}
@@ -287,16 +293,22 @@ function TransferCard({
           </div>
         </div>
 
-        <div className="flex flex-col gap-1 border-t border-border/70 pt-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <span>İşlem durumu</span>
+        <div className="flex flex-col gap-1 border-t border-border/70 pt-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-muted-foreground">
+            Teknik işlem durumu
+          </span>
 
-          <span className="font-mono">
+          <span className="font-mono font-medium text-foreground">
             {transfer.status ?? "UNKNOWN"}
           </span>
         </div>
 
         {transfer.failureReason && (
-          <div className="rounded-lg bg-destructive/5 p-3 text-xs leading-5 text-destructive">
+          <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-xs leading-5 text-destructive">
+            <p className="mb-1 font-semibold">
+              İşlem açıklaması
+            </p>
+
             {transfer.failureReason}
           </div>
         )}
@@ -418,7 +430,7 @@ export function TransferHistoryPage() {
       ) : (
         <>
           <section className="grid gap-4 sm:grid-cols-3">
-            <Card className="shadow-none">
+            <Card className="border-border/70 shadow-sm">
               <CardContent className="flex items-center gap-4">
                 <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <ArrowLeftRight className="size-5" />
@@ -436,7 +448,7 @@ export function TransferHistoryPage() {
               </CardContent>
             </Card>
 
-            <Card className="shadow-none">
+            <Card className="border-border/70 shadow-sm">
               <CardContent className="flex items-center gap-4">
                 <div className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                   <WalletCards className="size-5" />
@@ -454,7 +466,7 @@ export function TransferHistoryPage() {
               </CardContent>
             </Card>
 
-            <Card className="shadow-none">
+            <Card className="border-border/70 shadow-sm">
               <CardContent className="flex items-center gap-4">
                 <div className="flex size-10 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
                   <RefreshCw className="size-5" />

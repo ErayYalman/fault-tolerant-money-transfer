@@ -11,7 +11,9 @@ public record AnomalyScoreResponse(
         double anomalyScore,
         String modelVersion,
         boolean isAnomaly,
-        Instant scoredAt
+        Instant scoredAt,
+        AnomalyTransferDetailsResponse transferDetails,
+        AnomalyFeaturesResponse features
 ) {
     public static AnomalyScoreResponse from(AnomalyScoreRecord record) {
         return new AnomalyScoreResponse(
@@ -20,7 +22,9 @@ public record AnomalyScoreResponse(
                 record.anomalyScore(),
                 record.modelVersion(),
                 record.isAnomaly(),
-                record.scoredAt()
+                record.scoredAt(),
+                AnomalyTransferDetailsResponse.from(record.transferDetails()),
+                AnomalyFeaturesResponse.from(record.features())
         );
     }
 }

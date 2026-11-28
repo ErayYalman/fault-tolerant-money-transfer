@@ -265,7 +265,7 @@ function SummaryCard({
   icon: LucideIcon
 }) {
   return (
-    <Card className="shadow-none">
+    <Card className="border-border/70 shadow-sm transition-shadow duration-200 hover:shadow-md">
       <CardContent className="flex items-center gap-4">
         <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <Icon className="size-5" />
@@ -297,7 +297,7 @@ function DailyMetricRow({
   const scoring = getScoringStatus(item.anomalyScoringStatus)
 
   return (
-    <div className="grid gap-3 border-b border-border/70 px-4 py-4 last:border-0 sm:grid-cols-[1.1fr_repeat(3,minmax(0,1fr))_1.3fr] sm:items-center">
+    <div className="grid gap-3 border-b border-border/70 px-4 py-4 transition-colors hover:bg-muted/20 last:border-0 sm:grid-cols-[1.1fr_repeat(3,minmax(0,1fr))_1.3fr] sm:items-center">
       <div>
         <p className="text-sm font-medium">
           {formatDate(item.businessDate)}
@@ -364,7 +364,7 @@ function RunHistoryRow({
   const scoring = getScoringStatus(run.anomalyScoringStatus)
 
   return (
-    <div className="grid gap-4 border-b border-border/70 px-4 py-4 last:border-0 xl:grid-cols-[1.1fr_0.8fr_0.8fr_repeat(3,minmax(0,0.65fr))_1.2fr] xl:items-center">
+    <div className="grid gap-4 border-b border-border/70 px-4 py-4 transition-colors hover:bg-muted/20 last:border-0 xl:grid-cols-[1.1fr_0.8fr_0.8fr_repeat(3,minmax(0,0.65fr))_1.2fr] xl:items-center">
       <div className="min-w-0">
         <p className="text-sm font-medium">
           {formatDate(run.businessDate)}
@@ -466,7 +466,7 @@ function QueryError({
   isFetching: boolean
 }) {
   return (
-    <Card className="border-destructive/30 shadow-none">
+    <Card className="border-destructive/30 shadow-sm">
       <CardContent className="flex flex-col items-center justify-center px-6 py-10 text-center">
         <AlertCircle className="mb-3 size-7 text-destructive" />
 
@@ -599,8 +599,8 @@ export function ReconciliationReportsPage() {
         </Button>
       </section>
 
-      <Card className="shadow-none">
-        <CardHeader>
+      <Card className="border-border/70 shadow-sm">
+        <CardHeader className="border-b border-border/70 bg-muted/20">
           <CardTitle className="flex items-center gap-2 text-base">
             <CalendarRange className="size-5 text-primary" />
             Rapor dönemi
@@ -637,6 +637,7 @@ export function ReconciliationReportsPage() {
               <Input
                 id="report-from-date"
                 type="date"
+                className="h-11 bg-background shadow-sm"
                 value={fromDate}
                 max={today}
                 onChange={(event) => setFromDate(event.target.value)}
@@ -654,6 +655,7 @@ export function ReconciliationReportsPage() {
               <Input
                 id="report-to-date"
                 type="date"
+                className="h-11 bg-background shadow-sm"
                 value={toDate}
                 max={today}
                 onChange={(event) => setToDate(event.target.value)}
@@ -690,7 +692,7 @@ export function ReconciliationReportsPage() {
           isFetching={summaryQuery.isFetching}
         />
       ) : summaryQuery.isPending ? (
-        <Card className="shadow-none">
+        <Card className="border-border/70 shadow-sm">
           <CardContent className="flex min-h-48 items-center justify-center gap-3">
             <RefreshCw className="size-5 animate-spin text-muted-foreground" />
 
@@ -772,8 +774,8 @@ export function ReconciliationReportsPage() {
             />
           )}
 
-          <Card className="shadow-none">
-            <CardHeader>
+          <Card className="border-border/70 shadow-sm">
+            <CardHeader className="border-b border-border/70 bg-muted/20">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Activity className="size-5 text-primary" />
                 Günlük mutabakat özeti
@@ -822,8 +824,8 @@ export function ReconciliationReportsPage() {
         </>
       ) : null}
 
-      <Card className="shadow-none">
-        <CardHeader>
+      <Card className="border-border/70 shadow-sm">
+        <CardHeader className="border-b border-border/70 bg-muted/20">
           <CardTitle className="flex items-center gap-2 text-base">
             <ClipboardList className="size-5 text-primary" />
             Mutabakat çalışma geçmişi

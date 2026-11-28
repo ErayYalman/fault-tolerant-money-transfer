@@ -19,8 +19,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.fintech.reconciliation.domain.model.AnomalyFeatures;
 import com.fintech.reconciliation.domain.model.AnomalyPrediction;
+import com.fintech.reconciliation.domain.model.AnomalyScoreRecord;
 import com.fintech.reconciliation.domain.model.AnomalyScoringResult;
 import com.fintech.reconciliation.domain.model.AnomalyScoringStatus;
+import com.fintech.reconciliation.domain.model.BankCode;
 import com.fintech.reconciliation.domain.model.LedgerEntryRecord;
 import com.fintech.reconciliation.domain.model.TransferRecord;
 import com.fintech.reconciliation.domain.port.out.AnomalyScoringProvider;
@@ -31,6 +33,8 @@ class TransferAnomalyScoringServiceTest {
         private static final UUID TRANSFER_ID = UUID.randomUUID();
         private static final UUID CORRELATION_ID = UUID.randomUUID();
         private static final UUID ACCOUNT_ID = UUID.randomUUID();
+        private static final UUID SOURCE_ACCOUNT_ID = UUID.randomUUID();
+        private static final UUID DESTINATION_ACCOUNT_ID = UUID.randomUUID();
 
         private static final Instant STARTED_AT = Instant.parse("2026-10-20T10:00:00Z");
 
@@ -88,6 +92,7 @@ class TransferAnomalyScoringServiceTest {
                 AnomalyScoringResult result = service.scoreEligibleTransfers(
                                 List.of(transfer),
                                 debitEntries,
+                                List.of(),
                                 scoredAt);
 
                 assertThat(result.scores()).hasSize(1);
@@ -137,6 +142,7 @@ class TransferAnomalyScoringServiceTest {
                                                 TRANSFER_ID,
                                                 CORRELATION_ID,
                                                 DEBIT_AT)),
+                                List.of(),
                                 COMPLETED_AT);
 
                 assertThat(result.scores()).isEmpty();
@@ -214,6 +220,7 @@ class TransferAnomalyScoringServiceTest {
                 AnomalyScoringResult result = service.scoreEligibleTransfers(
                                 List.of(firstTransfer, secondTransfer),
                                 debitEntries,
+                                List.of(),
                                 COMPLETED_AT);
 
                 assertThat(result.scores()).hasSize(1);
@@ -230,5 +237,148 @@ class TransferAnomalyScoringServiceTest {
 
                 verify(scoringProvider, org.mockito.Mockito.times(2))
                                 .score(any(AnomalyFeatures.class));
+        }
+
+        @Test
+        void shouldBuildFeaturesFromBankBLedgerForBankBToBankATransfer() {
+            TransferRecord transfer = new TransferRecord(
+                    TRANSFER_ID,
+                    CORRELATION_ID,
+                    new BigDecimal("250.00"),
+                    "TRY",
+                    "COMPLETED",
+                    STARTED_AT,
+                    STARTED_AT.plusMillis(20),
+                    DEBIT_AT,
+                    STARTED_AT.plusMillis(110),
+                    COMPLETED_AT,
+                    COMPLETED_AT,
+                    BankCode.BANK_B,
+                    BankCode.BANK_A,
+                    SOURCE_ACCOUNT_ID,
+                    DESTINATION_ACCOUNT_ID);
+
+            LedgerEntryRecord bankACredit = new LedgerEntryRecord(
+                    TRANSFER_ID,
+                    CORRELATION_ID,
+                    UUID.randomUUID(),
+                    new BigDecimal("250.00"),
+                    new BigDecimal("500.00"),
+                    new BigDecimal("750.00"),
+                    "CREDIT",
+                    "COMPLETED",
+                    COMPLETED_AT);
+
+            List<LedgerEntryRecord> bankBDebits = List.of(
+                    debit(
+                            UUID.randomUUID(),
+                            UUID.randomUUID(),
+                            DEBIT_AT.minusSeconds(1200)),
+                    debit(
+                            UUID.randomUUID(),
+                            UUID.randomUUID(),
+                            DEBIT_AT.minusSeconds(300)),
+                    debit(
+                            TRANSFER_ID,
+                            CORRELATION_ID,
+                            DEBIT_AT));
+
+            when(scoringProvider.score(any(AnomalyFeatures.class)))
+                    .thenReturn(new AnomalyPrediction(
+                            0.91,
+                            "iforest-test",
+                            true));
+
+            AnomalyScoringResult result = service.scoreEligibleTransfers(
+                    List.of(transfer),
+                    List.of(bankACredit),
+                    bankBDebits,
+                    COMPLETED_AT.plusSeconds(1));
+
+            assertThat(result.scores()).hasSize(1);
+            assertThat(result.scores().get(0).transferId())
+                    .isEqualTo(TRANSFER_ID);
+
+            assertThat(result.attemptedCount()).isEqualTo(1);
+            assertThat(result.failedCount()).isZero();
+
+            ArgumentCaptor<AnomalyFeatures> captor =
+                    ArgumentCaptor.forClass(AnomalyFeatures.class);
+
+            verify(scoringProvider).score(captor.capture());
+
+            AnomalyFeatures features = captor.getValue();
+
+            assertThat(features.transactionsLast10min()).isEqualTo(2);
+            assertThat(features.transactionsLast1h()).isEqualTo(3);
+        }
+
+        @Test
+        void shouldPopulateTransferDetailsAndFeaturesForBankBToBankATransfer() {
+            TransferRecord transfer = new TransferRecord(
+                    TRANSFER_ID,
+                    CORRELATION_ID,
+                    new BigDecimal("250.00"),
+                    "TRY",
+                    "COMPLETED",
+                    STARTED_AT,
+                    STARTED_AT.plusMillis(20),
+                    DEBIT_AT,
+                    STARTED_AT.plusMillis(110),
+                    COMPLETED_AT,
+                    COMPLETED_AT,
+                    BankCode.BANK_B,
+                    BankCode.BANK_A,
+                    SOURCE_ACCOUNT_ID,
+                    DESTINATION_ACCOUNT_ID);
+
+            List<LedgerEntryRecord> bankBDebits = List.of(
+                    debit(
+                            UUID.randomUUID(),
+                            UUID.randomUUID(),
+                            DEBIT_AT.minusSeconds(1200)),
+                    debit(
+                            UUID.randomUUID(),
+                            UUID.randomUUID(),
+                            DEBIT_AT.minusSeconds(300)),
+                    debit(
+                            TRANSFER_ID,
+                            CORRELATION_ID,
+                            DEBIT_AT));
+
+            when(scoringProvider.score(any(AnomalyFeatures.class)))
+                    .thenReturn(new AnomalyPrediction(
+                            0.91,
+                            "iforest-test",
+                            true));
+
+            AnomalyScoringResult result = service.scoreEligibleTransfers(
+                    List.of(transfer),
+                    List.of(),
+                    bankBDebits,
+                    COMPLETED_AT.plusSeconds(1));
+
+            assertThat(result.scores()).hasSize(1);
+
+            AnomalyScoreRecord score = result.scores().get(0);
+
+            assertThat(score.transferDetails()).isNotNull();
+            assertThat(score.transferDetails().sourceBank())
+                    .isEqualTo(BankCode.BANK_B);
+            assertThat(score.transferDetails().destinationBank())
+                    .isEqualTo(BankCode.BANK_A);
+            assertThat(score.transferDetails().fromAccountId())
+                    .isEqualTo(SOURCE_ACCOUNT_ID);
+            assertThat(score.transferDetails().toAccountId())
+                    .isEqualTo(DESTINATION_ACCOUNT_ID);
+
+            assertThat(score.features()).isNotNull();
+            assertThat(score.features().amount())
+                    .isEqualByComparingTo("250.00");
+            assertThat(score.features().transactionDurationMs()).isEqualTo(500);
+            assertThat(score.features().debitProcessingTime()).isEqualTo(80);
+            assertThat(score.features().creditProcessingTime()).isEqualTo(390);
+            assertThat(score.features().transactionsLast10min()).isEqualTo(2);
+            assertThat(score.features().transactionsLast1h()).isEqualTo(3);
         }
 }

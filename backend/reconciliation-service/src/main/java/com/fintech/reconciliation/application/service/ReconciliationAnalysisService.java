@@ -53,12 +53,17 @@ public class ReconciliationAnalysisService {
                                 fromInclusive,
                                 toExclusive);
 
-                List<LedgerEntryRecord> bankAEntries = paymentALedgerDataProvider.findLedgerEntries(
-                                fromInclusive.minus(Duration.ofHours(1)),
+                Instant ledgerFromInclusive =
+                        fromInclusive.minus(Duration.ofHours(1));
+
+                List<LedgerEntryRecord> bankAEntries =
+                        paymentALedgerDataProvider.findLedgerEntries(
+                                ledgerFromInclusive,
                                 toExclusive);
 
-                List<LedgerEntryRecord> bankBEntries = paymentBLedgerDataProvider.findLedgerEntries(
-                                fromInclusive,
+                List<LedgerEntryRecord> bankBEntries =
+                        paymentBLedgerDataProvider.findLedgerEntries(
+                                ledgerFromInclusive,
                                 toExclusive);
 
                 List<ReconciliationDiscrepancy> discrepancies = ruleEngine.evaluate(
@@ -66,9 +71,11 @@ public class ReconciliationAnalysisService {
                                 bankAEntries,
                                 bankBEntries);
 
-                AnomalyScoringResult anomalyScoringResult = anomalyScoringService.scoreEligibleTransfers(
+                AnomalyScoringResult anomalyScoringResult =
+                        anomalyScoringService.scoreEligibleTransfers(
                                 transfers,
                                 bankAEntries,
+                                bankBEntries,
                                 Instant.now());
 
                 return new ReconciliationAnalysisResult(

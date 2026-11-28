@@ -42,6 +42,10 @@ public class TransferDataAdapter implements TransferDataProvider {
                 snapshot.debitCompletedAt(),
                 snapshot.creditRequestedAt(),
                 snapshot.creditCompletedAt(),
-                snapshot.completedAt());
+                snapshot.completedAt(),
+                snapshot.sourceBank(),
+                snapshot.destinationBank(),
+                snapshot.fromAccountId(),
+                snapshot.toAccountId());
     }
 }

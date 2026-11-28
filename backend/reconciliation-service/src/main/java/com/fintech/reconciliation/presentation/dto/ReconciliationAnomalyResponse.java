@@ -14,7 +14,9 @@ public record ReconciliationAnomalyResponse(
         double anomalyScore,
         String modelVersion,
         boolean isAnomaly,
-        Instant scoredAt) {
+        Instant scoredAt,
+        AnomalyTransferDetailsResponse transferDetails,
+        AnomalyFeaturesResponse features) {
 
     public static ReconciliationAnomalyResponse from(
             ReconciliationAnomalyRecord record) {
@@ -27,6 +29,10 @@ public record ReconciliationAnomalyResponse(
                 record.score().anomalyScore(),
                 record.score().modelVersion(),
                 record.score().isAnomaly(),
-                record.score().scoredAt());
+                record.score().scoredAt(),
+                AnomalyTransferDetailsResponse.from(
+                        record.score().transferDetails()),
+                AnomalyFeaturesResponse.from(
+                        record.score().features()));
     }
 }

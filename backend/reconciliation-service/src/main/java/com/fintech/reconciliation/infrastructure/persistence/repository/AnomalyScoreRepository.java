@@ -40,7 +40,26 @@ public interface AnomalyScoreRepository
                     a.anomaly_score AS "anomalyScore",
                     a.model_version AS "modelVersion",
                     a.is_anomaly AS "anomaly",
-                    a.scored_at AS "scoredAt"
+                    a.scored_at AS "scoredAt",
+                    a.source_bank AS "sourceBank",
+                    a.destination_bank AS "destinationBank",
+                    a.from_account_id AS "fromAccountId",
+                    a.to_account_id AS "toAccountId",
+                    a.transfer_amount AS "transferAmount",
+                    a.transfer_currency AS "transferCurrency",
+                    a.transfer_status AS "transferStatus",
+                    a.transfer_started_at AS "transferStartedAt",
+                    a.transfer_debit_requested_at AS "transferDebitRequestedAt",
+                    a.transfer_debit_completed_at AS "transferDebitCompletedAt",
+                    a.transfer_credit_requested_at AS "transferCreditRequestedAt",
+                    a.transfer_credit_completed_at AS "transferCreditCompletedAt",
+                    a.transfer_completed_at AS "transferCompletedAt",
+                    a.feature_amount AS "featureAmount",
+                    a.feature_transaction_duration_ms AS "featureTransactionDurationMs",
+                    a.feature_debit_processing_time_ms AS "featureDebitProcessingTimeMs",
+                    a.feature_credit_processing_time_ms AS "featureCreditProcessingTimeMs",
+                    a.feature_transactions_last_10min AS "featureTransactionsLast10min",
+                    a.feature_transactions_last_1h AS "featureTransactionsLast1h"
                 FROM anomaly_scores a
                 INNER JOIN latest_completed_runs latest
                     ON latest.id = a.run_id

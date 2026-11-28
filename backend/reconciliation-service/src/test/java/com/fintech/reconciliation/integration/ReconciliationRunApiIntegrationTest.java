@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +35,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fintech.reconciliation.application.service.ReconciliationAnalysisService;
+import com.fintech.reconciliation.domain.model.AnomalyFeatures;
 import com.fintech.reconciliation.domain.model.AnomalyScoreRecord;
+import com.fintech.reconciliation.domain.model.AnomalyTransferDetails;
+import com.fintech.reconciliation.domain.model.BankCode;
 import com.fintech.reconciliation.domain.model.DiscrepancyCode;
 import com.fintech.reconciliation.domain.model.ReconciliationAnalysisResult;
 import com.fintech.reconciliation.domain.model.ReconciliationDiscrepancy;
@@ -1092,5 +1096,125 @@ class ReconciliationRunApiIntegrationTest {
 
                 assertThat(details.at("/anomalySummary/anomalyCount").asLong())
                                 .isEqualTo(1);
+        }
+
+        @Test
+        void shouldReturnTransferDetailsAndFeaturesInHistoricalAnomalyReport()
+                        throws Exception {
+
+                UUID transferId = UUID.randomUUID();
+                UUID correlationId = UUID.randomUUID();
+
+                UUID sourceAccountId = UUID.randomUUID();
+                UUID destinationAccountId = UUID.randomUUID();
+
+                Instant startedAt =
+                                Instant.parse("2026-10-20T10:00:00Z");
+                Instant debitRequestedAt = startedAt.plusMillis(20);
+                Instant debitCompletedAt = startedAt.plusMillis(100);
+                Instant creditRequestedAt = startedAt.plusMillis(110);
+                Instant creditCompletedAt = startedAt.plusMillis(500);
+                Instant completedAt = creditCompletedAt;
+
+                AnomalyTransferDetails transferDetails =
+                                new AnomalyTransferDetails(
+                                                BankCode.BANK_B,
+                                                BankCode.BANK_A,
+                                                sourceAccountId,
+                                                destinationAccountId,
+                                                new BigDecimal("250.00"),
+                                                "TRY",
+                                                "COMPLETED",
+                                                startedAt,
+                                                debitRequestedAt,
+                                                debitCompletedAt,
+                                                creditRequestedAt,
+                                                creditCompletedAt,
+                                                completedAt);
+
+                AnomalyFeatures features = new AnomalyFeatures(
+                                new BigDecimal("250.00"),
+                                500,
+                                80,
+                                390,
+                                2,
+                                3);
+
+                AnomalyScoreRecord score = new AnomalyScoreRecord(
+                                transferId,
+                                correlationId,
+                                0.88,
+                                "iforest-test-v1",
+                                true,
+                                completedAt,
+                                transferDetails,
+                                features);
+
+                when(analysisService.analyze(
+                                any(Instant.class),
+                                any(Instant.class)))
+                                .thenReturn(new ReconciliationAnalysisResult(
+                                                1,
+                                                List.of(),
+                                                List.of(score)));
+
+                ResponseEntity<String> runResponse = postRun("2026-10-20");
+
+                assertThat(runResponse.getStatusCode())
+                                .isEqualTo(HttpStatus.OK);
+
+                ResponseEntity<String> historyResponse = getAnomalies(
+                                "2026-10-20",
+                                "2026-10-20",
+                                0,
+                                20,
+                                true,
+                                "operations-test-token");
+
+                assertThat(historyResponse.getStatusCode())
+                                .isEqualTo(HttpStatus.OK);
+
+                JsonNode history = objectMapper.readTree(historyResponse.getBody());
+
+                assertThat(history.path("totalElements").asLong())
+                                .isEqualTo(1);
+
+                JsonNode record = history.path("content").get(0);
+
+                assertThat(record.path("transferId").asText())
+                                .isEqualTo(transferId.toString());
+
+                assertThat(record.at("/transferDetails/sourceBank").asText())
+                                .isEqualTo("BANK_B");
+
+                assertThat(record.at("/transferDetails/destinationBank").asText())
+                                .isEqualTo("BANK_A");
+
+                assertThat(record.at("/transferDetails/fromAccountId").asText())
+                                .isEqualTo(sourceAccountId.toString());
+
+                assertThat(record.at("/transferDetails/toAccountId").asText())
+                                .isEqualTo(destinationAccountId.toString());
+
+                assertThat(record.at("/transferDetails/amount").decimalValue())
+                                .isEqualByComparingTo("250.00");
+
+                assertThat(record.at("/transferDetails/currency").asText())
+                                .isEqualTo("TRY");
+
+                assertThat(record.at("/features/transactionDurationMs").asLong())
+                                .isEqualTo(500);
+
+                assertThat(record.at("/features/debitProcessingTimeMs").asLong())
+                                .isEqualTo(80);
+
+                assertThat(record.at("/features/creditProcessingTimeMs").asLong())
+                                .isEqualTo(390);
+
+                assertThat(record.at("/features/transactionsLast10min").asInt())
+                                .isEqualTo(2);
+
+                assertThat(record.at("/features/transactionsLast1h").asInt())
+                                .isEqualTo(3);
         }
 }

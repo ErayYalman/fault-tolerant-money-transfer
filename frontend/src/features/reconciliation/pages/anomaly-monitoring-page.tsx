@@ -91,6 +91,42 @@ function formatScore(value: number | undefined): string {
   }).format(value)
 }
 
+function formatMoney(
+  value: number | undefined,
+  currency: string | undefined,
+): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return "—"
+  }
+
+  const formatted = new Intl.NumberFormat("tr-TR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(value)
+
+  return `${formatted} ${currency ?? ""}`.trim()
+}
+
+function formatBank(bank: string | undefined): string {
+  if (bank === "BANK_A") {
+    return "Bank A"
+  }
+
+  if (bank === "BANK_B") {
+    return "Bank B"
+  }
+
+  return bank ?? "—"
+}
+
+function formatMilliseconds(value: number | undefined): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return "—"
+  }
+
+  return `${formatCount(value)} ms`
+}
+
 function formatDateTime(value: string | undefined): string {
   if (!value) {
     return "—"
@@ -256,7 +292,7 @@ function SummaryCard({
   icon: LucideIcon
 }) {
   return (
-    <Card className="shadow-none">
+    <Card className="border-border/70 shadow-sm">
       <CardContent className="flex items-center gap-4">
         <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <Icon className="size-5" />
@@ -300,11 +336,220 @@ function DetailValue({
   )
 }
 
+function AnomalyContextDetails({
+  transferDetails,
+  features,
+}: {
+  transferDetails?: AnomalyScore["transferDetails"]
+  features?: AnomalyScore["features"]
+}) {
+  const timeline = [
+    {
+      label: "Transfer başladı",
+      value: transferDetails?.startedAt,
+    },
+    {
+      label: "Debit talep edildi",
+      value: transferDetails?.debitRequestedAt,
+    },
+    {
+      label: "Debit tamamlandı",
+      value: transferDetails?.debitCompletedAt,
+    },
+    {
+      label: "Credit talep edildi",
+      value: transferDetails?.creditRequestedAt,
+    },
+    {
+      label: "Credit tamamlandı",
+      value: transferDetails?.creditCompletedAt,
+    },
+    {
+      label: "Transfer tamamlandı",
+      value: transferDetails?.completedAt,
+    },
+  ].filter((item) => Boolean(item.value))
+
+  const hasDetails = Boolean(transferDetails || features)
+
+  if (!hasDetails) {
+    return (
+      <div className="rounded-lg border border-dashed border-border p-4">
+        <p className="text-sm font-medium">
+          Detay verisi bulunmuyor
+        </p>
+
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+          Bu skor, transfer ve model detaylarının saklanmaya
+          başlamasından önce oluşturulmuş olabilir. Eski kayıtlar
+          için geçmişe dönük detay üretilemiyor.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-5">
+      {transferDetails && (
+        <section className="space-y-3">
+          <div>
+            <h4 className="text-sm font-semibold">
+              Transfer bilgileri
+            </h4>
+
+            <p className="mt-1 text-xs text-muted-foreground">
+              Skorlama sırasında kaydedilen kaynak ve hedef bilgileri.
+            </p>
+          </div>
+
+          <div className="grid gap-4 rounded-xl bg-muted/40 p-4 sm:grid-cols-2 xl:grid-cols-3">
+            <DetailValue
+              label="Transfer yönü"
+              value={`${formatBank(transferDetails.sourceBank)} → ${formatBank(transferDetails.destinationBank)}`}
+            />
+
+            <DetailValue
+              label="Transfer tutarı"
+              value={formatMoney(
+                transferDetails.amount,
+                transferDetails.currency,
+              )}
+            />
+
+            <DetailValue
+              label="Transfer durumu"
+              value={transferDetails.transferStatus ?? "—"}
+            />
+
+            <DetailValue
+              label="Gönderen hesap ID"
+              value={transferDetails.fromAccountId ?? "—"}
+            />
+
+            <DetailValue
+              label="Alıcı hesap ID"
+              value={transferDetails.toAccountId ?? "—"}
+            />
+
+            <DetailValue
+              label="Para birimi"
+              value={transferDetails.currency ?? "—"}
+            />
+          </div>
+        </section>
+      )}
+
+      {timeline.length > 0 && (
+        <section className="space-y-3">
+          <div>
+            <h4 className="text-sm font-semibold">
+              Transfer zaman çizelgesi
+            </h4>
+
+            <p className="mt-1 text-xs text-muted-foreground">
+              Transfer yaşam döngüsündeki kaydedilmiş zamanlar.
+            </p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {timeline.map((item) => (
+              <div
+                key={item.label}
+                className="rounded-lg border border-border/70 p-3"
+              >
+                <p className="text-xs text-muted-foreground">
+                  {item.label}
+                </p>
+
+                <p className="mt-1 text-sm font-medium">
+                  {formatDateTime(item.value)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {features && (
+        <section className="space-y-3">
+          <div>
+            <h4 className="text-sm font-semibold">
+              Model girdileri
+            </h4>
+
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              Isolation Forest modeline bu transfer için gönderilen
+              özelliklerin saklanmış değerleri.
+            </p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <DetailValue
+              label="Tutar"
+              value={formatMoney(
+                features.amount,
+                transferDetails?.currency,
+              )}
+            />
+
+            <DetailValue
+              label="Toplam işlem süresi"
+              value={formatMilliseconds(
+                features.transactionDurationMs,
+              )}
+            />
+
+            <DetailValue
+              label="Debit işlem süresi"
+              value={formatMilliseconds(
+                features.debitProcessingTimeMs,
+              )}
+            />
+
+            <DetailValue
+              label="Credit işlem süresi"
+              value={formatMilliseconds(
+                features.creditProcessingTimeMs,
+              )}
+            />
+
+            <DetailValue
+              label="Son 10 dakikadaki işlem sayısı"
+              value={formatCount(
+                features.transactionsLast10min,
+              )}
+            />
+
+            <DetailValue
+              label="Son 1 saatteki işlem sayısı"
+              value={formatCount(
+                features.transactionsLast1h,
+              )}
+            />
+          </div>
+        </section>
+      )}
+
+      <div className="rounded-lg border border-border/70 bg-muted/30 p-3">
+        <p className="text-xs leading-5 text-muted-foreground">
+          Bu değerler modelin kullandığı girdi özelliklerini gösterir.
+          Tek başlarına anomali skorunun hangi özellik tarafından ne
+          ölçüde yükseltildiğini açıklamazlar. Skor, modelin bir bütün
+          olarak ürettiği istatistiksel çıktıdır; kalibre edilmiş bir
+          olasılık değildir.
+        </p>
+      </div>
+    </div>
+  )
+}
+
 function AnomalyScoreCard({
   score,
 }: {
   score: AnomalyScore
 }) {
+  const [detailsOpen, setDetailsOpen] = useState(false)
+
   const isAnomaly = score.isAnomaly === true
   const isNormal = score.isAnomaly === false
 
@@ -388,6 +633,33 @@ function AnomalyScoreCard({
             value={formatDateTime(score.scoredAt)}
           />
         </div>
+
+        <div className="flex justify-end border-t border-border/70 pt-3">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-expanded={detailsOpen}
+            onClick={() => setDetailsOpen((current) => !current)}
+          >
+            {detailsOpen ? "Detayları Gizle" : "Transfer ve Model Detayları"}
+
+            <ChevronRight
+              className={`size-4 transition-transform ${
+                detailsOpen ? "rotate-90" : ""
+              }`}
+            />
+          </Button>
+        </div>
+
+        {detailsOpen && (
+          <div className="border-t border-border/70 pt-4">
+            <AnomalyContextDetails
+              transferDetails={score.transferDetails}
+              features={score.features}
+            />
+          </div>
+        )}
       </CardContent>
     </Card>
   )
@@ -401,6 +673,8 @@ function HistoricalAnomalyCard({
 }: {
   record: HistoricalAnomaly
 }) {
+  const [detailsOpen, setDetailsOpen] = useState(false)
+
   const isAnomaly = record.isAnomaly === true
 
   return (
@@ -476,6 +750,33 @@ function HistoricalAnomalyCard({
             value={formatDateTime(record.scoredAt)}
           />
         </div>
+
+        <div className="flex justify-end border-t border-border/70 pt-3">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-expanded={detailsOpen}
+            onClick={() => setDetailsOpen((current) => !current)}
+          >
+            {detailsOpen ? "Detayları Gizle" : "Transfer ve Model Detayları"}
+
+            <ChevronRight
+              className={`size-4 transition-transform ${
+                detailsOpen ? "rotate-90" : ""
+              }`}
+            />
+          </Button>
+        </div>
+
+        {detailsOpen && (
+          <div className="border-t border-border/70 pt-4">
+            <AnomalyContextDetails
+              transferDetails={record.transferDetails}
+              features={record.features}
+            />
+          </div>
+        )}
 
         <div className="flex flex-col justify-between gap-3 border-t border-border/70 pt-3 sm:flex-row sm:items-center">
           <div className="min-w-0">
@@ -597,8 +898,8 @@ function AnomalyHistoryPage() {
 
   return (
     <div className="space-y-6">
-      <Card className="shadow-none">
-        <CardHeader>
+      <Card className="border-border/70 shadow-sm">
+        <CardHeader className="border-b border-border/70 bg-muted/20">
           <CardTitle className="flex items-center gap-2 text-base">
             <CalendarRange className="size-5 text-primary" />
             Anomali arama dönemi
@@ -636,6 +937,7 @@ function AnomalyHistoryPage() {
               <Input
                 id="anomaly-from-date"
                 type="date"
+                className="h-11 bg-background shadow-sm"
                 value={fromDate}
                 max={today}
                 onChange={(event) => setFromDate(event.target.value)}
@@ -653,6 +955,7 @@ function AnomalyHistoryPage() {
               <Input
                 id="anomaly-to-date"
                 type="date"
+                className="h-11 bg-background shadow-sm"
                 value={toDate}
                 max={today}
                 onChange={(event) => setToDate(event.target.value)}
@@ -775,8 +1078,8 @@ function AnomalyHistoryPage() {
         </div>
       )}
 
-      <Card className="shadow-none">
-        <CardHeader>
+      <Card className="border-border/70 shadow-sm">
+        <CardHeader className="border-b border-border/70 bg-muted/20">
           <CardTitle className="flex items-center gap-2 text-base">
             <Filter className="size-5 text-primary" />
             Transfer skorları
@@ -1179,8 +1482,8 @@ function AnomalyResults({
         />
       </section>
 
-      <Card className="shadow-none">
-        <CardHeader>
+      <Card className="border-border/70 shadow-sm">
+        <CardHeader className="border-b border-border/70 bg-muted/20">
           <CardTitle className="flex items-center gap-2 text-base">
             <CalendarClock className="size-5 text-primary" />
             Çalışma ve model bilgileri

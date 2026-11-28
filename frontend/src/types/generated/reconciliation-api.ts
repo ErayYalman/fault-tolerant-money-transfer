@@ -129,6 +129,19 @@ export interface components {
             /** Format: date */
             businessDate: string;
         };
+        AnomalyFeaturesResponse: {
+            amount?: number;
+            /** Format: int64 */
+            transactionDurationMs?: number;
+            /** Format: int64 */
+            debitProcessingTimeMs?: number;
+            /** Format: int64 */
+            creditProcessingTimeMs?: number;
+            /** Format: int32 */
+            transactionsLast10min?: number;
+            /** Format: int32 */
+            transactionsLast1h?: number;
+        };
         AnomalyScoreResponse: {
             /** Format: uuid */
             transferId?: string;
@@ -140,6 +153,8 @@ export interface components {
             isAnomaly?: boolean;
             /** Format: date-time */
             scoredAt?: string;
+            transferDetails?: components["schemas"]["AnomalyTransferDetailsResponse"];
+            features?: components["schemas"]["AnomalyFeaturesResponse"];
         };
         AnomalySummaryResponse: {
             status?: string;
@@ -153,6 +168,31 @@ export interface components {
             /** Format: int64 */
             anomalyCount?: number;
             modelVersions?: string[];
+        };
+        AnomalyTransferDetailsResponse: {
+            /** @enum {string} */
+            sourceBank?: "BANK_A" | "BANK_B";
+            /** @enum {string} */
+            destinationBank?: "BANK_A" | "BANK_B";
+            /** Format: uuid */
+            fromAccountId?: string;
+            /** Format: uuid */
+            toAccountId?: string;
+            amount?: number;
+            currency?: string;
+            transferStatus?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            debitRequestedAt?: string;
+            /** Format: date-time */
+            debitCompletedAt?: string;
+            /** Format: date-time */
+            creditRequestedAt?: string;
+            /** Format: date-time */
+            creditCompletedAt?: string;
+            /** Format: date-time */
+            completedAt?: string;
         };
         ReconciliationDiscrepancyResponse: {
             /** Format: uuid */
@@ -308,6 +348,8 @@ export interface components {
             isAnomaly?: boolean;
             /** Format: date-time */
             scoredAt?: string;
+            transferDetails?: components["schemas"]["AnomalyTransferDetailsResponse"];
+            features?: components["schemas"]["AnomalyFeaturesResponse"];
         };
     };
     responses: never;

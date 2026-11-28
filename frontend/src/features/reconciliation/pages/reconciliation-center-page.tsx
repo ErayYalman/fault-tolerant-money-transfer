@@ -50,7 +50,7 @@ const RULE_PRESENTATIONS: Record<
   MISSING_CREDIT: {
     label: "Eksik alacak kaydı",
     description:
-      "Bank A tarafında tamamlanmış debit bulunmasına rağmen Bank B tarafında tamamlanmış credit veya Bank A tarafında tamamlanmış reversal bulunamadı.",
+      "Kaynak bankada tamamlanmış debit bulunmasına rağmen hedef bankada tamamlanmış credit veya kaynak bankada tamamlanmış reversal bulunamadı.",
   },
   AMOUNT_MISMATCH: {
     label: "Tutar uyuşmazlığı",
@@ -202,10 +202,12 @@ function formatDetailKey(key: string): string {
     transferStatus: "Transfer durumu",
     debitAmount: "Debit tutarı",
     expectedTransferAmount: "Beklenen transfer tutarı",
-    bankAAmountMismatches: "Bank A tutar farkları",
-    bankBAmountMismatches: "Bank B tutar farkları",
-    bankAEntries: "Bank A ledger kayıtları",
-    bankBEntries: "Bank B ledger kayıtları",
+    sourceBank: "Kaynak banka",
+    destinationBank: "Hedef banka",
+    sourceBankAmountMismatches: "Kaynak banka tutar farkları",
+    destinationBankAmountMismatches: "Hedef banka tutar farkları",
+    sourceBankEntries: "Kaynak banka ledger kayıtları",
+    destinationBankEntries: "Hedef banka ledger kayıtları",
     ledgerTransferIdMismatch: "Transfer kimliği uyuşmazlığı",
   }
 
@@ -286,7 +288,7 @@ function SummaryCard({
   icon: LucideIcon
 }) {
   return (
-    <Card className="shadow-none">
+    <Card className="border-border/70 shadow-sm">
       <CardContent className="flex items-center gap-4">
         <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <Icon className="size-5" />
@@ -341,7 +343,7 @@ function DiscrepancyCard({
     .sort(([left], [right]) => left.localeCompare(right))
 
   return (
-    <Card className="shadow-none">
+    <Card className="border-amber-500/20 shadow-sm">
       <CardContent className="space-y-4 py-5">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
           <div className="flex min-w-0 items-start gap-3">
@@ -417,7 +419,7 @@ function AnomalyScoreCard({
   score: AnomalyScore
 }) {
   return (
-    <Card className="shadow-none">
+    <Card className="border-amber-500/20 shadow-sm">
       <CardContent className="space-y-3 py-4">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <div className="min-w-0">
@@ -572,8 +574,8 @@ function ReconciliationResults({
         />
       </section>
 
-      <Card className="shadow-none">
-        <CardHeader>
+      <Card className="border-border/70 shadow-sm">
+        <CardHeader className="border-b border-border/70 bg-muted/20">
           <CardTitle className="flex items-center gap-2 text-base">
             <CalendarClock className="size-5 text-primary" />
             Çalışma bilgileri
@@ -617,8 +619,8 @@ function ReconciliationResults({
         </CardContent>
       </Card>
 
-      <Card className="shadow-none">
-        <CardHeader>
+      <Card className="border-border/70 shadow-sm">
+        <CardHeader className="border-b border-border/70 bg-muted/20">
           <CardTitle className="flex items-center gap-2 text-base">
             <Activity className="size-5 text-primary" />
             Makine öğrenmesi özeti
@@ -849,8 +851,8 @@ export function ReconciliationCenterPage() {
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <Card className="shadow-none">
-          <CardHeader>
+        <Card className="border-border/70 shadow-sm">
+          <CardHeader className="border-b border-border/70 bg-muted/20">
             <CardTitle className="flex items-center gap-2 text-base">
               <CalendarClock className="size-5 text-primary" />
               Manuel mutabakat çalıştır
@@ -874,6 +876,7 @@ export function ReconciliationCenterPage() {
               <Input
                 id="reconciliation-business-date"
                 type="date"
+                className="h-11 bg-background shadow-sm"
                 value={businessDate}
                 max={today}
                 onChange={(event) => setBusinessDate(event.target.value)}
@@ -908,8 +911,8 @@ export function ReconciliationCenterPage() {
           </CardContent>
         </Card>
 
-        <Card className="shadow-none">
-          <CardHeader>
+        <Card className="border-border/70 shadow-sm xl:sticky xl:top-24">
+          <CardHeader className="border-b border-border/70 bg-muted/20">
             <CardTitle className="text-base">
               Çalışma hakkında
             </CardTitle>

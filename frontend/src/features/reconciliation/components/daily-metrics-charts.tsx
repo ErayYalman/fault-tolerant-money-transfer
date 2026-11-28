@@ -286,8 +286,8 @@ function TrendChartCard({
   }
 
   return (
-    <Card className="min-w-0 shadow-none">
-      <CardHeader className="space-y-2">
+    <Card className="min-w-0 border-border/70 shadow-sm">
+      <CardHeader className="space-y-2 border-b border-border/70 bg-muted/20">
         <CardTitle className="flex items-center gap-2 text-base">
           <Icon className="size-5 text-primary" />
           {title}

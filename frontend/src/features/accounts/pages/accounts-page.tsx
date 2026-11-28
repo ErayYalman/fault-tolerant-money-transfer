@@ -146,22 +146,36 @@ function AccountCard({
   bank: BankType
 }) {
   const bankLabel = bank === "BANK_A" ? "Bank A" : "Bank B"
+
   const bankColor =
     bank === "BANK_A"
       ? "bg-primary/10 text-primary"
       : "bg-blue-100 text-blue-800"
 
+  const bankBorder =
+    bank === "BANK_A"
+      ? "border-t-primary"
+      : "border-t-blue-500"
+
   return (
-    <Card className="shadow-none transition-shadow hover:shadow-sm">
+    <Card
+      className={`border-t-2 ${bankBorder} shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md`}
+    >
       <CardHeader className="flex flex-row items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <div
+            className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${bankColor}`}
+          >
             <Landmark className="size-5" />
           </div>
 
           <div className="min-w-0">
-            <CardTitle className="text-sm">
-              {bankLabel} hesabı
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {bankLabel}
+            </p>
+
+            <CardTitle className="mt-1 text-sm">
+              Hesap
             </CardTitle>
 
             <CardDescription className="mt-1 truncate font-mono text-xs">
@@ -173,27 +187,34 @@ function AccountCard({
         <AccountStatus status={account.status} />
       </CardHeader>
 
-      <CardContent className="space-y-3">
-        <div className="flex items-center justify-between">
-          <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${bankColor}`}>
-            {bankLabel}
-          </span>
-        </div>
+      <CardContent className="space-y-4">
+        <div className="rounded-xl bg-muted/50 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-muted-foreground">
+              Kullanılabilir bakiye
+            </p>
 
-        <div className="border-t border-border/70 pt-4">
-          <p className="text-xs font-medium text-muted-foreground">
-            Kullanılabilir bakiye
-          </p>
+            {account.currency && (
+              <span className="rounded-md border border-border/70 bg-background px-2 py-1 text-[10px] font-semibold tracking-wide text-muted-foreground">
+                {account.currency.toUpperCase()}
+              </span>
+            )}
+          </div>
 
-          <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
+          <p className="mt-3 break-words text-2xl font-semibold tracking-tight tabular-nums">
             {formatBalance(account.balance, account.currency)}
           </p>
         </div>
 
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>Hesap kimliği</span>
+        <div className="flex min-w-0 items-center justify-between gap-3 text-xs">
+          <span className="shrink-0 text-muted-foreground">
+            Hesap kimliği
+          </span>
 
-          <span className="font-mono">
+          <span
+            className="truncate font-mono text-muted-foreground"
+            title={account.accountId}
+          >
             {account.accountId
               ? `${account.accountId.slice(0, 8)}…`
               : "—"}

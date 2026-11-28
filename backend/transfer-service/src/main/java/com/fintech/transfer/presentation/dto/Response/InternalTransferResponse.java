@@ -4,12 +4,17 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.fintech.transfer.domain.model.BankCode;
 import com.fintech.transfer.domain.model.Transfer;
 import com.fintech.transfer.domain.model.TransferStatus;
 
 public record InternalTransferResponse(
         UUID transferId,
         UUID correlationId,
+        BankCode sourceBank,
+        BankCode destinationBank,
+        UUID fromAccountId,
+        UUID toAccountId,
         BigDecimal amount,
         String currency,
         TransferStatus status,
@@ -24,6 +29,10 @@ public record InternalTransferResponse(
         return new InternalTransferResponse(
                 transfer.getId(),
                 transfer.getCorrelationId(),
+                transfer.getSourceBank(),
+                transfer.getDestinationBank(),
+                transfer.getFromAccountId(),
+                transfer.getToAccountId(),
                 transfer.getMoney().amount(),
                 transfer.getMoney().currency(),
                 transfer.getStatus(),

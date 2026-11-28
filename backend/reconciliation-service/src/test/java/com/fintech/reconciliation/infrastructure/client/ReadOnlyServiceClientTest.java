@@ -9,6 +9,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -16,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import com.fintech.reconciliation.domain.model.BankCode;
 import com.fintech.reconciliation.infrastructure.client.dto.LedgerEntrySnapshot;
 import com.fintech.reconciliation.infrastructure.client.dto.TransferSnapshot;
 
@@ -37,6 +39,10 @@ class ReadOnlyServiceClientTest {
                   {
                     "transferId": "11111111-1111-1111-1111-111111111111",
                     "correlationId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                    "sourceBank": "BANK_A",
+                    "destinationBank": "BANK_B",
+                    "fromAccountId": "bbbbbbbb-0000-0000-0000-000000000001",
+                    "toAccountId": "bbbbbbbb-0000-0000-0000-000000000002",
                     "amount": 10.00,
                     "currency": "TRY",
                     "status": "COMPLETED",
@@ -50,6 +56,10 @@ class ReadOnlyServiceClientTest {
                   {
                     "transferId": "22222222-2222-2222-2222-222222222222",
                     "correlationId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+                    "sourceBank": "BANK_B",
+                    "destinationBank": "BANK_A",
+                    "fromAccountId": "bbbbbbbb-0000-0000-0000-000000000002",
+                    "toAccountId": "bbbbbbbb-0000-0000-0000-000000000001",
                     "amount": 20.00,
                     "currency": "TRY",
                     "status": "COMPLETED",
@@ -68,6 +78,10 @@ class ReadOnlyServiceClientTest {
                   {
                     "transferId": "33333333-3333-3333-3333-333333333333",
                     "correlationId": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+                    "sourceBank": "BANK_A",
+                    "destinationBank": "BANK_B",
+                    "fromAccountId": "bbbbbbbb-0000-0000-0000-000000000001",
+                    "toAccountId": "bbbbbbbb-0000-0000-0000-000000000002",
                     "amount": 30.00,
                     "currency": "TRY",
                     "status": "DEBIT_FAILED",
@@ -104,6 +118,16 @@ class ReadOnlyServiceClientTest {
         assertThat(transfers).hasSize(3);
         assertThat(transfers.get(0).amount())
                 .isEqualByComparingTo("10.00");
+        assertThat(transfers.get(1).sourceBank())
+                .isEqualTo(BankCode.BANK_B);
+        assertThat(transfers.get(1).destinationBank())
+                .isEqualTo(BankCode.BANK_A);
+        assertThat(transfers.get(0).fromAccountId())
+                .isEqualTo(UUID.fromString(
+                        "bbbbbbbb-0000-0000-0000-000000000001"));
+        assertThat(transfers.get(0).toAccountId())
+                .isEqualTo(UUID.fromString(
+                        "bbbbbbbb-0000-0000-0000-000000000002"));
         assertThat(transfers.get(2).status())
                 .isEqualTo("DEBIT_FAILED");
 

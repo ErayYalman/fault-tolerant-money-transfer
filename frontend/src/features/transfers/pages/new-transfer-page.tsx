@@ -239,7 +239,7 @@ function AccountSelect({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
-        className="h-10 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-sm outline-none transition-all focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
       >
         <option value="" disabled>
           Kaynak hesap seçin
@@ -569,16 +569,17 @@ const selectedAccountBalance =
         </h1>
 
         <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-          Bank A hesabınızdan Bank B üzerindeki bir hesaba para
+          {getBankLabel(sourceBank)} hesabınızdan{" "}
+          {getBankLabel(destinationBank)} üzerindeki bir hesaba para
           transferi hazırlayın. Transfer öncesinde alıcı hesabı
           doğrulanır.
         </p>
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
-          <Card className="shadow-none">
-            <CardHeader>
+          <Card className="border-border/70 shadow-sm">
+            <CardHeader className="border-b border-border/70 bg-muted/20">
               <CardTitle className="flex items-center gap-2 text-base">
                 <WalletCards className="size-5 text-primary" />
                 Kaynak hesap
@@ -730,8 +731,8 @@ const selectedAccountBalance =
             </CardContent>
           </Card>
 
-          <Card className="shadow-none">
-            <CardHeader>
+          <Card className="border-border/70 shadow-sm">
+            <CardHeader className="border-b border-border/70 bg-muted/20">
               <CardTitle className="flex items-center gap-2 text-base">
                 <ArrowDownLeft className="size-5 text-primary" />
                 Alıcı hesap
@@ -755,6 +756,7 @@ const selectedAccountBalance =
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Input
                     id="recipient-account-number"
+                    className="h-11 bg-background sm:flex-1"
                     value={recipientAccountNumber}
                     onChange={(event) =>
                       handleRecipientNumberChange(event.target.value)
@@ -775,6 +777,7 @@ const selectedAccountBalance =
 
                   <Button
                     type="button"
+                    className="h-11 sm:min-w-28"
                     onClick={handleVerifyRecipient}
                     disabled={
                       isFormLocked ||
@@ -844,8 +847,8 @@ const selectedAccountBalance =
             </CardContent>
           </Card>
 
-          <Card className="shadow-none">
-            <CardHeader>
+          <Card className="border-border/70 shadow-sm">
+            <CardHeader className="border-b border-border/70 bg-muted/20">
               <CardTitle className="text-base">
                 Transfer tutarı
               </CardTitle>
@@ -869,6 +872,7 @@ const selectedAccountBalance =
                   id="transfer-amount"
                   type="text"
                   inputMode="decimal"
+                  className="h-14 bg-background pr-14 text-xl font-semibold tabular-nums"
                   value={amount}
                   onChange={(event) => {
                     setAmount(event.target.value)
@@ -920,9 +924,9 @@ const selectedAccountBalance =
           </Card>
         </div>
 
-        <aside className="space-y-4">
-          <Card className="shadow-none">
-            <CardHeader>
+        <aside className="space-y-4 xl:sticky xl:top-24 xl:self-start">
+          <Card className="border-primary/15 shadow-sm">
+            <CardHeader className="border-b border-border/70 bg-muted/20">
               <CardTitle className="flex items-center gap-2 text-base">
                 <ArrowLeftRight className="size-5 text-primary" />
                 Transfer özeti
@@ -934,46 +938,68 @@ const selectedAccountBalance =
             </CardHeader>
 
             <CardContent className="space-y-4">
-              <div className="space-y-1">
-                <p className="text-xs text-muted-foreground">
-                  Gönderen
-                </p>
+              <div className="rounded-xl border border-border/70 bg-muted/30 p-3">
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Gönderen banka
+                    </p>
 
-                <p className="break-all text-sm font-medium">
-                  {selectedAccount
-                    ? getAccountLabel(selectedAccount)
-                    : "Hesap seçilmedi"}
-                </p>
+                    <p className="mt-1 truncate text-sm font-semibold">
+                      {getBankLabel(sourceBank)}
+                    </p>
+                  </div>
+
+                  <div className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <ArrowLeftRight className="size-4" />
+                  </div>
+
+                  <div className="min-w-0 text-right">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Alıcı banka
+                    </p>
+
+                    <p className="mt-1 truncate text-sm font-semibold">
+                      {getBankLabel(destinationBank)}
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <div className="space-y-1">
-                <p className="text-xs text-muted-foreground">
-                  Alıcı
-                </p>
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Gönderen hesap
+                  </p>
 
-                <p className="break-all text-sm font-medium">
-                  {recipientIsReady
-                    ? recipient?.accountNumber ?? normalizedRecipientNumber
-                    : "Henüz doğrulanmadı"}
-                </p>
+                  <p className="break-all text-sm font-medium">
+                    {selectedAccount
+                      ? getAccountLabel(selectedAccount)
+                      : "Hesap seçilmedi"}
+                  </p>
+                </div>
+
+                <div className="border-t border-border/60 pt-3">
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Alıcı hesap
+                    </p>
+
+                    <p className="break-all text-sm font-medium">
+                      {recipientIsReady
+                        ? recipient?.accountNumber ?? normalizedRecipientNumber
+                        : "Henüz doğrulanmadı"}
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <div className="space-y-1">
-                <p className="text-xs text-muted-foreground">
-                  Transfer yönü
-                </p>
-
-                <p className="text-sm font-semibold">
-                  {getBankLabel(sourceBank)} → {getBankLabel(destinationBank)}
-                </p>
-              </div>
-
-              <div className="border-t border-border/70 pt-4">
-                <p className="text-xs text-muted-foreground">
+              <div className="rounded-xl border border-primary/15 bg-primary/5 p-4">
+                <p className="text-xs font-medium text-muted-foreground">
                   Transfer tutarı
                 </p>
 
-                <p className="mt-1 text-2xl font-semibold tabular-nums">
+                <p className="mt-2 break-words text-2xl font-bold tracking-tight tabular-nums">
                   {isAmountValid ? formatMoney(parsedAmount) : "—"}
                 </p>
               </div>

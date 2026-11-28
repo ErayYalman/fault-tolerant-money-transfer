@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.fintech.reconciliation.domain.model.BankCode;
 import com.fintech.reconciliation.domain.model.DiscrepancyCode;
 import com.fintech.reconciliation.domain.model.LedgerEntryRecord;
 import com.fintech.reconciliation.domain.model.ReconciliationDiscrepancy;
@@ -129,6 +130,47 @@ class ReconciliationRuleEngineTest {
                 .containsExactly(DiscrepancyCode.STATUS_MISMATCH);
     }
 
+    @Test
+    void shouldReconcileBankBToBankATransferUsingCorrectLedgerRoles() {
+        TransferRecord transfer = transfer(
+                "COMPLETED",
+                "100.00",
+                BankCode.BANK_B,
+                BankCode.BANK_A);
+
+        LedgerEntryRecord debit = bankBEntry("DEBIT", "100.00");
+        LedgerEntryRecord credit = bankAEntry("CREDIT", "100.00");
+
+        List<ReconciliationDiscrepancy> result = ruleEngine.evaluate(
+                List.of(transfer),
+                List.of(credit),
+                List.of(debit));
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void shouldDetectMissingCreditForBankBToBankATransfer() {
+        TransferRecord transfer = transfer(
+                "COMPLETED",
+                "100.00",
+                BankCode.BANK_B,
+                BankCode.BANK_A);
+
+        LedgerEntryRecord debit = bankBEntry("DEBIT", "100.00");
+
+        List<ReconciliationDiscrepancy> result = ruleEngine.evaluate(
+                List.of(transfer),
+                List.of(),
+                List.of(debit));
+
+        assertThat(result)
+                .extracting(ReconciliationDiscrepancy::ruleCode)
+                .containsExactlyInAnyOrder(
+                        DiscrepancyCode.MISSING_CREDIT,
+                        DiscrepancyCode.STATUS_MISMATCH);
+    }
+
     private TransferRecord transfer(String status, String amount) {
         return new TransferRecord(
                 TRANSFER_ID,
@@ -142,6 +184,28 @@ class ReconciliationRuleEngineTest {
                 null,
                 null,
                 null);
+    }
+
+    private TransferRecord transfer(
+            String status,
+            String amount,
+            BankCode sourceBank,
+            BankCode destinationBank) {
+
+        return new TransferRecord(
+                TRANSFER_ID,
+                CORRELATION_ID,
+                new BigDecimal(amount),
+                "TRY",
+                status,
+                CREATED_AT,
+                CREATED_AT,
+                null,
+                null,
+                null,
+                null,
+                sourceBank,
+                destinationBank);
     }
 
     private LedgerEntryRecord bankAEntry(

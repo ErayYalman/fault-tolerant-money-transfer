@@ -4,9 +4,15 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.fintech.reconciliation.domain.model.BankCode;
+
 public record TransferSnapshot(
         UUID transferId,
         UUID correlationId,
+        BankCode sourceBank,
+        BankCode destinationBank,
+        UUID fromAccountId,
+        UUID toAccountId,
         BigDecimal amount,
         String currency,
         String status,

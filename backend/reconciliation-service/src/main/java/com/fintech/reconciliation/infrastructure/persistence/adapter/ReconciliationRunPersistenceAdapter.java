@@ -11,7 +11,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fintech.reconciliation.domain.model.AnomalyFeatures;
 import com.fintech.reconciliation.domain.model.AnomalyScoreRecord;
+import com.fintech.reconciliation.domain.model.AnomalyTransferDetails;
+import com.fintech.reconciliation.domain.model.BankCode;
 import com.fintech.reconciliation.domain.model.ReconciliationAnalysisResult;
 import com.fintech.reconciliation.domain.model.ReconciliationAnomalyPage;
 import com.fintech.reconciliation.domain.model.ReconciliationAnomalyRecord;
@@ -199,7 +202,53 @@ public class ReconciliationRunPersistenceAdapter
                                 entity.getAnomalyScore(),
                                 entity.getModelVersion(),
                                 entity.isAnomaly(),
-                                entity.getScoredAt());
+                                entity.getScoredAt(),
+                                entity.getTransferDetails(),
+                                entity.getFeatures());
+        }
+
+        private static AnomalyTransferDetails toTransferDetails(
+                        ReconciliationAnomalyProjection projection) {
+
+                if (projection.getSourceBank() == null) {
+                        return null;
+                }
+
+                return new AnomalyTransferDetails(
+                                BankCode.valueOf(projection.getSourceBank()),
+                                BankCode.valueOf(projection.getDestinationBank()),
+                                projection.getFromAccountId(),
+                                projection.getToAccountId(),
+                                projection.getTransferAmount(),
+                                projection.getTransferCurrency(),
+                                projection.getTransferStatus(),
+                                projection.getTransferStartedAt(),
+                                projection.getTransferDebitRequestedAt(),
+                                projection.getTransferDebitCompletedAt(),
+                                projection.getTransferCreditRequestedAt(),
+                                projection.getTransferCreditCompletedAt(),
+                                projection.getTransferCompletedAt());
+        }
+
+        private static AnomalyFeatures toFeatures(
+                        ReconciliationAnomalyProjection projection) {
+
+                if (projection.getFeatureAmount() == null
+                                || projection.getFeatureTransactionDurationMs() == null
+                                || projection.getFeatureDebitProcessingTimeMs() == null
+                                || projection.getFeatureCreditProcessingTimeMs() == null
+                                || projection.getFeatureTransactionsLast10min() == null
+                                || projection.getFeatureTransactionsLast1h() == null) {
+                        return null;
+                }
+
+                return new AnomalyFeatures(
+                                projection.getFeatureAmount(),
+                                projection.getFeatureTransactionDurationMs(),
+                                projection.getFeatureDebitProcessingTimeMs(),
+                                projection.getFeatureCreditProcessingTimeMs(),
+                                projection.getFeatureTransactionsLast10min(),
+                                projection.getFeatureTransactionsLast1h());
         }
 
         @Override
@@ -254,7 +303,9 @@ public class ReconciliationRunPersistenceAdapter
                                                                 projection.getAnomalyScore(),
                                                                 projection.getModelVersion(),
                                                                 projection.getAnomaly(),
-                                                                projection.getScoredAt())))
+                                                                projection.getScoredAt(),
+                                                                toTransferDetails(projection),
+                                                                toFeatures(projection))))
                                 .toList();
 
                 return new ReconciliationAnomalyPage(
