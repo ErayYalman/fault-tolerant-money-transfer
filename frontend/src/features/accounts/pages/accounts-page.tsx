@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Landmark,
+  Plus,
   RefreshCw,
   WalletCards,
 } from "lucide-react"
@@ -28,6 +29,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { OpenAccountSheet } from "@/features/accounts/components/open-account-sheet"
 
 const PAGE_SIZE = 12
 
@@ -258,6 +260,8 @@ function AccountLoadingState() {
 export function AccountsPage() {
   const [page, setPage] = useState(0)
   const [selectedBank, setSelectedBank] = useState<BankFilter>("ALL")
+  const [isOpenAccountSheetOpen, setIsOpenAccountSheetOpen] =
+    useState(false)
 
   const accountsQuery = useAccounts(0, API_PAGE_SIZE)
   const bankBAccountsQuery = useBankBAccounts(0, API_PAGE_SIZE)
@@ -345,6 +349,14 @@ export function AccountsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            onClick={() => setIsOpenAccountSheetOpen(true)}
+          >
+            <Plus className="size-4" />
+            Yeni Hesap Aç
+          </Button>
+
           <Button
             variant="outline"
             size="sm"
@@ -526,6 +538,14 @@ export function AccountsPage() {
                   bulunamadı. Hesaplar yalnızca oturum açan kullanıcıya
                   ait olduklarında listelenir.
                 </p>
+
+                <Button
+                  className="mt-4"
+                  onClick={() => setIsOpenAccountSheetOpen(true)}
+                >
+                  <Plus className="size-4" />
+                  Yeni Hesap Aç
+                </Button>
               </CardContent>
             </Card>
           ) : (
@@ -583,6 +603,14 @@ export function AccountsPage() {
           )}
         </>
       )}
+      <OpenAccountSheet
+        key={selectedBank}
+        open={isOpenAccountSheetOpen}
+        onOpenChange={setIsOpenAccountSheetOpen}
+        initialBank={
+          selectedBank === "BANK_B" ? "BANK_B" : "BANK_A"
+        }
+      />
     </div>
   )
 }

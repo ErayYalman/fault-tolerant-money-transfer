@@ -82,7 +82,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": unknown;
+                        "application/json": components["schemas"]["AccountSummaryResponse"];
                     };
                 };
                 /** @description Account opened */
@@ -90,7 +90,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["AccountSummaryResponse"];
+                    };
                 };
                 /** @description Invalid request */
                 400: {
@@ -467,12 +469,12 @@ export interface components {
              * @description ISO 4217 currency code
              * @example TRY
              */
-            currency?: string;
+            currency: string;
             /**
              * @description Client-generated idempotency key
              * @example bank-b-account-opening-001
              */
-            idempotencyKey?: string;
+            idempotencyKey: string;
         };
         RecipientAccountLookupResponse: {
             accountId?: components["schemas"]["UUID"];

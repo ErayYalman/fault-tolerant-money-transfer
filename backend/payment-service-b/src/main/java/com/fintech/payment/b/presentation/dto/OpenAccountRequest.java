@@ -9,13 +9,15 @@ public record OpenAccountRequest(
 
         @Schema(
                 description = "ISO 4217 currency code",
-                example = "TRY")
+                example = "TRY",
+                required = true)
         String currency,
 
         @Schema(
                 description = "Client-generated idempotency key",
                 example = "bank-b-account-opening-001",
-                maxLength = 100)
+                maxLength = 100,
+                required = true)
         String idempotencyKey
 ) {
 

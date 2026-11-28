@@ -5,6 +5,7 @@ import type {
 
 import type {
   components as PaymentBComponents,
+  paths as PaymentBPaths,
 } from "@/types/generated/payment-b-api"
 
 import type { ApiRequestOptions } from "@/lib/api/http-client"
@@ -15,6 +16,12 @@ type AccountListOperation = PaymentAOperations["findOwnAccounts"]
 type AccountLedgerOperation = PaymentAOperations["findOwnAccountLedger"]
 type InternalTransferOperation =
   PaymentAOperations["createInternalTransfer"]
+
+type OpenAccountOperation = PaymentAOperations["openAccount"]
+
+type BankBAccountOpeningOperation = NonNullable<
+  PaymentBPaths["/api/v1/bank-b/accounts"]["post"]
+>
 
 export type AccountListQuery =
   NonNullable<AccountListOperation["parameters"]["query"]>
@@ -52,6 +59,18 @@ export type CreateInternalTransferRequest =
 
 export type InternalTransferResponse =
   InternalTransferOperation["responses"][201]["content"]["*/*"]
+
+export type OpenAccountRequest =
+  OpenAccountOperation["requestBody"]["content"]["application/json"]
+
+export type OpenAccountResponse =
+  OpenAccountOperation["responses"][201]["content"]["*/*"]
+
+export type BankBOpenAccountRequest =
+  BankBAccountOpeningOperation["requestBody"]["content"]["application/json"]
+
+export type BankBOpenAccountResponse =
+  BankBAccountOpeningOperation["responses"][201]["content"]["application/json"]
 
 export type BankBAccountSummary =
   PaymentBComponents["schemas"]["AccountSummaryResponse"]
@@ -109,6 +128,21 @@ export function listAccounts(
 }
 
 /**
+ * Opens a new Bank A account for the authenticated customer.
+ *
+ * The caller must retain and reuse the same idempotency key
+ * after an ambiguous result.
+ */
+export function openBankAAccount(
+  request: OpenAccountRequest,
+): Promise<OpenAccountResponse> {
+  return apiPost<OpenAccountRequest, OpenAccountResponse>(
+    "/api/v1/accounts",
+    request,
+  )
+}
+
+/**
  * Paginated ledger entries for an owned Bank A account.
  */
 export function getAccountLedger(
@@ -150,6 +184,21 @@ export function listBankBAccounts(
   return apiGet<BankBAccountPageResponse>(
     `/api/v1/bank-b/accounts${buildQueryString(query)}`,
     options,
+  )
+}
+
+/**
+ * Opens a new Bank B account for the authenticated customer.
+ *
+ * The caller must retain and reuse the same idempotency key
+ * after an ambiguous result.
+ */
+export function openBankBAccount(
+  request: BankBOpenAccountRequest,
+): Promise<BankBOpenAccountResponse> {
+  return apiPost<BankBOpenAccountRequest, BankBOpenAccountResponse>(
+    "/api/v1/bank-b/accounts",
+    request,
   )
 }
 

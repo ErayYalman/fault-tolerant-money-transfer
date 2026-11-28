@@ -8,6 +8,8 @@ import com.fintech.payment.b.presentation.dto.InternalTransferErrorResponse;
 import com.fintech.payment.b.presentation.dto.OpenAccountRequest;
 
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -57,11 +59,23 @@ public class CustomerAccountOpeningResource {
     )
     @APIResponse(
             responseCode = "201",
-            description = "Account opened"
+            description = "Account opened",
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(
+                            implementation = AccountSummaryResponse.class
+                    )
+            )
     )
     @APIResponse(
             responseCode = "200",
-            description = "Previously opened account returned"
+            description = "Previously opened account returned",
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(
+                            implementation = AccountSummaryResponse.class
+                    )
+            )
     )
     @APIResponse(
             responseCode = "400",
