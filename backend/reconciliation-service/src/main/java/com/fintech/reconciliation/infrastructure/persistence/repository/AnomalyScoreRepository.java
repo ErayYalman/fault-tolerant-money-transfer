@@ -59,7 +59,8 @@ public interface AnomalyScoreRepository
                     a.feature_debit_processing_time_ms AS "featureDebitProcessingTimeMs",
                     a.feature_credit_processing_time_ms AS "featureCreditProcessingTimeMs",
                     a.feature_transactions_last_10min AS "featureTransactionsLast10min",
-                    a.feature_transactions_last_1h AS "featureTransactionsLast1h"
+                    a.feature_transactions_last_1h AS "featureTransactionsLast1h",
+                    a.anomaly_score_threshold AS "anomalyScoreThreshold"
                 FROM anomaly_scores a
                 INNER JOIN latest_completed_runs latest
                     ON latest.id = a.run_id

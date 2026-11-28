@@ -54,6 +54,7 @@ class MlScoringClientTest {
                                 .andRespond(withSuccess("""
                                                 {
                                                   "anomalyScore": 0.91,
+                                                  "anomalyScoreThreshold": 0.70,
                                                   "modelVersion": "iforest-test-v1",
                                                   "isAnomaly": true
                                                 }
@@ -62,6 +63,7 @@ class MlScoringClientTest {
                 AnomalyPrediction prediction = client.score(FEATURES);
 
                 assertThat(prediction.anomalyScore()).isEqualTo(0.91);
+                assertThat(prediction.anomalyScoreThreshold()).isEqualTo(0.70);
                 assertThat(prediction.modelVersion()).isEqualTo("iforest-test-v1");
                 assertThat(prediction.isAnomaly()).isTrue();
 

@@ -179,7 +179,7 @@ def load_model(model_path: Path) -> dict[str, Any]:
 def score_sample(
     bundle: dict[str, Any],
     sample: AnomalyScoringRequest,
-) -> tuple[float, str, bool]:
+) -> tuple[float, float, str, bool]:
     features = to_feature_vector(sample).reshape(1, -1)
 
     if not np.isfinite(features).all():
@@ -199,6 +199,7 @@ def score_sample(
 
     return (
         anomaly_score,
+        threshold,
         str(bundle["model_version"]),
         is_anomaly,
     )

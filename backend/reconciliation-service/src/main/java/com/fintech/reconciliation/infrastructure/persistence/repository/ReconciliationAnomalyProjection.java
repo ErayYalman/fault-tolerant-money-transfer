@@ -60,4 +60,6 @@ public interface ReconciliationAnomalyProjection {
     Integer getFeatureTransactionsLast10min();
 
     Integer getFeatureTransactionsLast1h();
+
+    Double getAnomalyScoreThreshold();
 }

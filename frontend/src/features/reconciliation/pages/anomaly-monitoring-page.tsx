@@ -80,7 +80,9 @@ function formatCount(value: number | undefined): string {
   return new Intl.NumberFormat("tr-TR").format(value ?? 0)
 }
 
-function formatScore(value: number | undefined): string {
+function formatScore(
+  value: number | null | undefined,
+): string {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return "—"
   }
@@ -532,11 +534,14 @@ function AnomalyContextDetails({
 
       <div className="rounded-lg border border-border/70 bg-muted/30 p-3">
         <p className="text-xs leading-5 text-muted-foreground">
-          Bu değerler modelin kullandığı girdi özelliklerini gösterir.
-          Tek başlarına anomali skorunun hangi özellik tarafından ne
-          ölçüde yükseltildiğini açıklamazlar. Skor, modelin bir bütün
-          olarak ürettiği istatistiksel çıktıdır; kalibre edilmiş bir
-          olasılık değildir.
+          Anomali sınıflandırması, skorun skorlama sırasında kullanılan
+          karar eşiğine eşit veya büyük olmasıyla belirlenir. Karar eşiği
+          model sürümüne göre değişebilir. Anomali skoru ve karar eşiği
+          olasılık değildir. Bu değerler modelin kullandığı girdi
+          özelliklerini gösterir; tek başlarına anomali skorunun hangi
+          özellik tarafından ne ölçüde yükseltildiğini açıklamazlar.
+          Skor, modelin bir bütün olarak ürettiği istatistiksel çıktıdır;
+          kalibre edilmiş bir olasılık değildir.
         </p>
       </div>
     </div>
@@ -617,7 +622,7 @@ function AnomalyScoreCard({
           </div>
         </div>
 
-        <div className="grid gap-4 rounded-xl bg-muted/40 p-4 sm:grid-cols-3">
+        <div className="grid gap-4 rounded-xl bg-muted/40 p-4 sm:grid-cols-4">
           <DetailValue
             label="Correlation ID"
             value={score.correlationId ?? "—"}
@@ -626,6 +631,11 @@ function AnomalyScoreCard({
           <DetailValue
             label="Model sürümü"
             value={score.modelVersion ?? "—"}
+          />
+
+          <DetailValue
+            label="Karar eşiği"
+            value={formatScore(score.anomalyScoreThreshold)}
           />
 
           <DetailValue
@@ -734,7 +744,7 @@ function HistoricalAnomalyCard({
           </div>
         </div>
 
-        <div className="grid gap-4 rounded-xl bg-muted/40 p-4 sm:grid-cols-3">
+        <div className="grid gap-4 rounded-xl bg-muted/40 p-4 sm:grid-cols-4">
           <DetailValue
             label="Correlation ID"
             value={record.correlationId ?? "—"}
@@ -743,6 +753,11 @@ function HistoricalAnomalyCard({
           <DetailValue
             label="Model sürümü"
             value={record.modelVersion ?? "—"}
+          />
+
+          <DetailValue
+            label="Karar eşiği"
+            value={formatScore(record.anomalyScoreThreshold)}
           />
 
           <DetailValue

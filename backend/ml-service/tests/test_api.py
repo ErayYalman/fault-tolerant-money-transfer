@@ -122,8 +122,9 @@ def test_score_returns_expected_contract(
     assert result["modelVersion"] == "iforest-test-v1"
     assert isinstance(result["isAnomaly"], bool)
 
+    assert result["anomalyScoreThreshold"] == pytest.approx(0.5)
     assert result["isAnomaly"] == (
-        result["anomalyScore"] >= 0.5
+        result["anomalyScore"] >= result["anomalyScoreThreshold"]
     )
 
 

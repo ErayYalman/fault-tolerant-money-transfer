@@ -204,7 +204,8 @@ public class ReconciliationRunPersistenceAdapter
                                 entity.isAnomaly(),
                                 entity.getScoredAt(),
                                 entity.getTransferDetails(),
-                                entity.getFeatures());
+                                entity.getFeatures(),
+                                entity.getAnomalyScoreThreshold());
         }
 
         private static AnomalyTransferDetails toTransferDetails(
@@ -305,7 +306,8 @@ public class ReconciliationRunPersistenceAdapter
                                                                 projection.getAnomaly(),
                                                                 projection.getScoredAt(),
                                                                 toTransferDetails(projection),
-                                                                toFeatures(projection))))
+                                                                toFeatures(projection),
+                                                                projection.getAnomalyScoreThreshold())))
                                 .toList();
 
                 return new ReconciliationAnomalyPage(

@@ -119,7 +119,8 @@ public class TransferAnomalyScoringService {
                         prediction.isAnomaly(),
                         scoredAt,
                         toTransferDetails(transfer),
-                        optionalFeatures.get()));
+                        optionalFeatures.get(),
+                        prediction.anomalyScoreThreshold()));
 
             } catch (RuntimeException exception) {
                 failedCount++;

@@ -16,7 +16,8 @@ public record ReconciliationAnomalyResponse(
         boolean isAnomaly,
         Instant scoredAt,
         AnomalyTransferDetailsResponse transferDetails,
-        AnomalyFeaturesResponse features) {
+        AnomalyFeaturesResponse features,
+        Double anomalyScoreThreshold) {
 
     public static ReconciliationAnomalyResponse from(
             ReconciliationAnomalyRecord record) {
@@ -33,6 +34,8 @@ public record ReconciliationAnomalyResponse(
                 AnomalyTransferDetailsResponse.from(
                         record.score().transferDetails()),
                 AnomalyFeaturesResponse.from(
-                        record.score().features()));
+                        record.score().features()),
+                record.score().anomalyScoreThreshold()
+        );
     }
 }

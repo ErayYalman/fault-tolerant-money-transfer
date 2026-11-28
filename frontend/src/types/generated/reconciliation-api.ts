@@ -155,6 +155,8 @@ export interface components {
             scoredAt?: string;
             transferDetails?: components["schemas"]["AnomalyTransferDetailsResponse"];
             features?: components["schemas"]["AnomalyFeaturesResponse"];
+            /** Format: double */
+            anomalyScoreThreshold?: number;
         };
         AnomalySummaryResponse: {
             status?: string;
@@ -350,6 +352,8 @@ export interface components {
             scoredAt?: string;
             transferDetails?: components["schemas"]["AnomalyTransferDetailsResponse"];
             features?: components["schemas"]["AnomalyFeaturesResponse"];
+            /** Format: double */
+            anomalyScoreThreshold?: number;
         };
     };
     responses: never;

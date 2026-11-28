@@ -84,6 +84,7 @@ class TransferAnomalyScoringServiceTest {
                 when(scoringProvider.score(any(AnomalyFeatures.class)))
                                 .thenReturn(new AnomalyPrediction(
                                                 0.91,
+                                                0.70,
                                                 "iforest-test",
                                                 true));
 
@@ -99,6 +100,7 @@ class TransferAnomalyScoringServiceTest {
                 assertThat(result.scores().get(0).transferId()).isEqualTo(TRANSFER_ID);
                 assertThat(result.scores().get(0).correlationId()).isEqualTo(CORRELATION_ID);
                 assertThat(result.scores().get(0).anomalyScore()).isEqualTo(0.91);
+                assertThat(result.scores().get(0).anomalyScoreThreshold()).isEqualTo(0.70);
                 assertThat(result.scores().get(0).isAnomaly()).isTrue();
 
                 assertThat(result.status())
@@ -213,6 +215,7 @@ class TransferAnomalyScoringServiceTest {
                 when(scoringProvider.score(any(AnomalyFeatures.class)))
                                 .thenReturn(new AnomalyPrediction(
                                                 0.91,
+                                                0.70,
                                                 "iforest-test",
                                                 true))
                                 .thenThrow(new IllegalStateException("ML temporarily unavailable"));
@@ -286,6 +289,7 @@ class TransferAnomalyScoringServiceTest {
             when(scoringProvider.score(any(AnomalyFeatures.class)))
                     .thenReturn(new AnomalyPrediction(
                             0.91,
+                            0.70,
                             "iforest-test",
                             true));
 
@@ -349,6 +353,7 @@ class TransferAnomalyScoringServiceTest {
             when(scoringProvider.score(any(AnomalyFeatures.class)))
                     .thenReturn(new AnomalyPrediction(
                             0.91,
+                            0.70,
                             "iforest-test",
                             true));
 

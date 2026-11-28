@@ -58,9 +58,8 @@ def score(
     bundle: dict[str, Any] = request.app.state.model_bundle
 
     try:
-        anomaly_score, model_version, is_anomaly = score_sample(
-            bundle,
-            payload,
+        anomaly_score, anomaly_score_threshold, model_version, is_anomaly = (
+            score_sample(bundle, payload)
         )
     except (ValueError, ArithmeticError) as exception:
         raise HTTPException(
@@ -70,6 +69,7 @@ def score(
 
     return AnomalyScoringResponse(
         anomaly_score=anomaly_score,
+        anomaly_score_threshold=anomaly_score_threshold,
         model_version=model_version,
         is_anomaly=is_anomaly,
     )

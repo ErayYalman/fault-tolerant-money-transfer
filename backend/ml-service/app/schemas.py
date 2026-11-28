@@ -44,3 +44,13 @@ class AnomalyScoringResponse(BaseModel):
     is_anomaly: bool = Field(
         serialization_alias="isAnomaly",
     )
+
+    anomaly_score_threshold: float = Field(
+        serialization_alias="anomalyScoreThreshold",
+        ge=0,
+        le=1,
+        description=(
+            "The decision threshold used to classify the anomaly score; "
+            "not a probability."
+        ),
+    )

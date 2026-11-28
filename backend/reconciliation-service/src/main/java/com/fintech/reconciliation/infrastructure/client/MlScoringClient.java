@@ -58,6 +58,7 @@ public class MlScoringClient implements AnomalyScoringProvider {
 
                 return new AnomalyPrediction(
                                 response.anomalyScore(),
+                                response.anomalyScoreThreshold(),
                                 response.modelVersion(),
                                 response.isAnomaly());
         }
@@ -78,6 +79,8 @@ public class MlScoringClient implements AnomalyScoringProvider {
 
         private record ScoringResponse(
                         @JsonProperty("anomalyScore") double anomalyScore,
+
+                        @JsonProperty("anomalyScoreThreshold") double anomalyScoreThreshold,
 
                         @JsonProperty("modelVersion") String modelVersion,
 

@@ -87,4 +87,18 @@ class ReconciliationDatabaseMigrationTest {
                                 "anomaly_scoring_failed_count",
                                 "anomaly_scoring_error_message");
         }
+
+        @Test
+        void shouldCreateAnomalyScoreThresholdColumn() {
+                List<String> columns = jdbcTemplate.queryForList(
+                                """
+                                                SELECT column_name
+                                                FROM information_schema.columns
+                                                WHERE table_schema = 'public'
+                                                  AND table_name = 'anomaly_scores'
+                                                """,
+                                String.class);
+
+                assertThat(columns).contains("anomaly_score_threshold");
+        }
 }

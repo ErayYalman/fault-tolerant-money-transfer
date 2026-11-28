@@ -12,7 +12,8 @@ public record AnomalyScoreRecord(
         boolean isAnomaly,
         Instant scoredAt,
         AnomalyTransferDetails transferDetails,
-        AnomalyFeatures features) {
+        AnomalyFeatures features,
+        Double anomalyScoreThreshold) {
 
     public AnomalyScoreRecord(
             UUID transferId,
@@ -30,6 +31,29 @@ public record AnomalyScoreRecord(
                 isAnomaly,
                 scoredAt,
                 null,
+                null,
+                null);
+    }
+
+    public AnomalyScoreRecord(
+            UUID transferId,
+            UUID correlationId,
+            double anomalyScore,
+            String modelVersion,
+            boolean isAnomaly,
+            Instant scoredAt,
+            AnomalyTransferDetails transferDetails,
+            AnomalyFeatures features) {
+
+        this(
+                transferId,
+                correlationId,
+                anomalyScore,
+                modelVersion,
+                isAnomaly,
+                scoredAt,
+                transferDetails,
+                features,
                 null);
     }
 
@@ -44,6 +68,20 @@ public record AnomalyScoreRecord(
                 || anomalyScore > 1) {
             throw new IllegalArgumentException(
                     "anomalyScore must be between 0 and 1");
+        }
+
+        if (anomalyScoreThreshold != null) {
+            if (!Double.isFinite(anomalyScoreThreshold)
+                    || anomalyScoreThreshold < 0
+                    || anomalyScoreThreshold > 1) {
+                throw new IllegalArgumentException(
+                        "anomalyScoreThreshold must be between 0 and 1");
+            }
+
+            if (isAnomaly != (anomalyScore >= anomalyScoreThreshold)) {
+                throw new IllegalArgumentException(
+                        "isAnomaly must match anomalyScore and anomalyScoreThreshold");
+            }
         }
     }
 }

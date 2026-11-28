@@ -13,8 +13,8 @@ public record AnomalyScoreResponse(
         boolean isAnomaly,
         Instant scoredAt,
         AnomalyTransferDetailsResponse transferDetails,
-        AnomalyFeaturesResponse features
-) {
+        AnomalyFeaturesResponse features,
+        Double anomalyScoreThreshold) {
     public static AnomalyScoreResponse from(AnomalyScoreRecord record) {
         return new AnomalyScoreResponse(
                 record.transferId(),
@@ -24,7 +24,8 @@ public record AnomalyScoreResponse(
                 record.isAnomaly(),
                 record.scoredAt(),
                 AnomalyTransferDetailsResponse.from(record.transferDetails()),
-                AnomalyFeaturesResponse.from(record.features())
+                AnomalyFeaturesResponse.from(record.features()),
+                record.anomalyScoreThreshold()
         );
     }
 }

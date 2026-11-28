@@ -103,6 +103,9 @@ public class AnomalyScoreEntity {
     @Column(name = "feature_transactions_last_1h")
     private Integer featureTransactionsLast1h;
 
+    @Column(name = "anomaly_score_threshold")
+    private Double anomalyScoreThreshold;
+
     protected AnomalyScoreEntity() {
         // Required by JPA.
     }
@@ -148,6 +151,8 @@ public class AnomalyScoreEntity {
             entity.featureTransactionsLast10min = features.transactionsLast10min();
             entity.featureTransactionsLast1h = features.transactionsLast1h();
         }
+
+        entity.anomalyScoreThreshold = record.anomalyScoreThreshold();
 
         return entity;
     }
@@ -258,6 +263,10 @@ public class AnomalyScoreEntity {
 
     public Integer getFeatureTransactionsLast1h() {
         return featureTransactionsLast1h;
+    }
+
+    public Double getAnomalyScoreThreshold() {
+        return anomalyScoreThreshold;
     }
 
     public AnomalyTransferDetails getTransferDetails() {
