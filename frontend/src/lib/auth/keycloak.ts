@@ -171,3 +171,9 @@ export function logoutFromKeycloak(): Promise<void> {
     redirectUri: window.location.origin,
   })
 }
+
+export function registerWithKeycloak(): Promise<void> {
+  return getKeycloak().register({
+    redirectUri: window.location.origin,
+  })
+}

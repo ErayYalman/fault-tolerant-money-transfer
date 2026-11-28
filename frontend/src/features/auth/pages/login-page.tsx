@@ -12,7 +12,7 @@ import {
 import { useAuth } from "@/app/providers/AuthProvider"
 
 export function LoginPage() {
-  const { login } = useAuth()
+  const { login, register } = useAuth()
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -24,6 +24,18 @@ export function LoginPage() {
       await login()
     } catch {
       setError("Keycloak giriş sayfasına yönlendirme başarısız oldu.")
+      setIsLoading(false)
+    }
+  }
+
+  async function handleRegister() {
+    setIsLoading(true)
+    setError(null)
+
+    try {
+      await register()
+    } catch {
+      setError("Keycloak kayıt sayfasına yönlendirme başarısız oldu.")
       setIsLoading(false)
     }
   }
@@ -58,6 +70,15 @@ export function LoginPage() {
           >
             Güvenli Giriş Yap
             <ArrowRight className="size-4" />
+          </Button>
+
+          <Button
+            className="h-10 w-full"
+            variant="outline"
+            onClick={() => void handleRegister()}
+            disabled={isLoading}
+          >
+            Kayıt Ol
           </Button>
 
           {error && (

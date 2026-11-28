@@ -27,7 +27,7 @@
   "oauth2DevicePollingInterval" : 5,
   "enabled" : true,
   "sslRequired" : "external",
-  "registrationAllowed" : false,
+  "registrationAllowed" : true,
   "registrationEmailAsUsername" : false,
   "rememberMe" : false,
   "verifyEmail" : false,
@@ -438,7 +438,15 @@
       } ]
     }
   },
-  "groups" : [ ],
+  "groups" : [ {
+    "name" : "customers",
+    "path" : "/customers",
+    "attributes" : { },
+    "realmRoles" : [ "CUSTOMER" ],
+    "clientRoles" : { },
+    "subGroups" : [ ]
+  } ],
+  "defaultGroups" : [ "/customers" ],
   "defaultRole" : {
     "id" : "f4e71e33-cf68-4ed6-b39d-6d18f63b0a7c",
     "name" : "default-roles-money-transfer",

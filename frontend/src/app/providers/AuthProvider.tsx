@@ -16,6 +16,7 @@ import {
   loginWithKeycloak,
   logoutFromKeycloak,
   refreshAccessToken,
+  registerWithKeycloak,
   subscribeAuthState,
 } from "@/lib/auth/keycloak"
 
@@ -24,6 +25,7 @@ interface AuthContextValue extends AuthSnapshot {
   hasAnyRole: (roles: readonly AppRole[]) => boolean
   login: () => Promise<void>
   logout: () => Promise<void>
+  register: () => Promise<void>
   refreshToken: (minValidity?: number) => Promise<string>
 }
 
@@ -56,6 +58,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const login = useCallback(() => loginWithKeycloak(), [])
 
   const logout = useCallback(() => logoutFromKeycloak(), [])
+
+  const register = useCallback(() => registerWithKeycloak(), [])
 
   const refreshToken = useCallback(
     (minValidity?: number) => refreshAccessToken(minValidity),
@@ -90,9 +94,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       hasAnyRole,
       login,
       logout,
+      register,
       refreshToken,
     }),
-    [snapshot, hasRole, hasAnyRole, login, logout, refreshToken],
+    [snapshot, hasRole, hasAnyRole, login, logout, register, refreshToken],
   )
 
   return (
