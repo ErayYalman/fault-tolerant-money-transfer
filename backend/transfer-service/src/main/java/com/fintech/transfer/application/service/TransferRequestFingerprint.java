@@ -20,6 +20,8 @@ public final class TransferRequestFingerprint {
         String canonicalContent = String.join(
                 "\n",
                 "transfer-create-v1",
+                command.sourceBank().name(),
+                command.destinationBank().name(),
                 command.amount().stripTrailingZeros().toPlainString(),
                 command.currency().toUpperCase(Locale.ROOT),
                 command.fromAccountId().toString(),

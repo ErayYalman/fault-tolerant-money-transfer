@@ -516,9 +516,9 @@ export function InternalTransferPage() {
         </h1>
 
         <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
-          Kendi Bank A hesaplarınız arasında güvenli para aktarımı
-          gerçekleştirin. Kaynak ve hedef hesapların size ait, aktif
-          ve aynı para biriminde olması gerekir.
+          Bank A veya Bank B içerisindeki kendi hesaplarınız arasında
+          güvenli para aktarımı gerçekleştirin. Her iki bankanın işlemlerini
+          aynı ekrandan yönetebilirsiniz.
         </p>
       </section>
 

@@ -3,17 +3,28 @@ import { useQuery } from "@tanstack/react-query"
 import { useAuth } from "@/app/providers/AuthProvider"
 import {
   verifyRecipient,
+  type RecipientLookupBank,
 } from "@/features/transfers/api/transfers.api"
 
 export const recipientLookupQueryKeys = {
   all: ["recipient-lookup"] as const,
 
-  detail: (subject: string, accountNumber: string) =>
-    ["recipient-lookup", subject, accountNumber] as const,
+  detail: (
+    subject: string,
+    bank: RecipientLookupBank,
+    accountNumber: string,
+  ) =>
+    [
+      "recipient-lookup",
+      subject,
+      bank,
+      accountNumber,
+    ] as const,
 }
 
 export function useRecipientLookup(
   accountNumber: string | undefined,
+  bank: RecipientLookupBank,
   enabled: boolean,
 ) {
   const { user, isAuthenticated } = useAuth()
@@ -27,11 +38,16 @@ export function useRecipientLookup(
   return useQuery({
     queryKey: recipientLookupQueryKeys.detail(
       user?.id ?? "anonymous",
+      bank,
       normalizedAccountNumber || "missing",
     ),
 
     queryFn: ({ signal }) =>
-      verifyRecipient(normalizedAccountNumber, { signal }),
+      verifyRecipient(
+        normalizedAccountNumber,
+        bank,
+        { signal },
+      ),
 
     enabled:
       isAuthenticated &&

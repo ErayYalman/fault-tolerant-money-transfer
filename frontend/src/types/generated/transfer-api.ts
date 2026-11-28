@@ -63,9 +63,8 @@ export interface paths {
         };
         /**
          * Verify recipient account
-         * @description Looks up a recipient account in Bank B using its
-         *     account number. Returns the account number, currency
-         *     and current account status.
+         * @description Looks up a recipient account in the selected destination bank.
+         *     Returns the account number, currency and current account status.
          */
         get: operations["findRecipient"];
         put?: never;
@@ -93,14 +92,26 @@ export interface components {
              */
             currency: string;
             /**
+             * @description Source bank
+             * @example BANK_A
+             * @enum {string}
+             */
+            sourceBank: "BANK_A" | "BANK_B";
+            /**
+             * @description Destination bank
+             * @example BANK_B
+             * @enum {string}
+             */
+            destinationBank: "BANK_A" | "BANK_B";
+            /**
              * Format: uuid
-             * @description Source account UUID belonging to Bank A
+             * @description Source account UUID belonging to the selected source bank
              * @example 11111111-1111-1111-1111-111111111111
              */
             fromAccountId: string;
             /**
-             * @description Recipient account number belonging to Bank B
-             * @example BANK-B-RECIPIENT-001
+             * @description Recipient account number belonging to the selected destination bank
+             * @example BANKB-RECIPIENT-001
              */
             toAccountNumber: string;
             /**
@@ -116,6 +127,10 @@ export interface components {
             /** Format: uuid */
             correlationId?: string;
             idempotencyKey?: string;
+            /** @enum {string} */
+            sourceBank?: "BANK_A" | "BANK_B";
+            /** @enum {string} */
+            destinationBank?: "BANK_A" | "BANK_B";
             /** Format: uuid */
             fromAccountId?: string;
             /** Format: uuid */
@@ -365,13 +380,12 @@ export interface operations {
     };
     findRecipient: {
         parameters: {
-            query?: never;
+            query?: {
+                bank?: "BANK_A" | "BANK_B";
+            };
             header?: never;
             path: {
-                /**
-                 * @description Bank B recipient account number
-                 * @example BANK-B-RECIPIENT-001
-                 */
+                /** @description Recipient account number */
                 accountNumber: string;
             };
             cookie?: never;
@@ -380,6 +394,15 @@ export interface operations {
         responses: {
             /** @description Recipient account found */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RecipientLookupResponse"];
+                };
+            };
+            /** @description Invalid bank or account number */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

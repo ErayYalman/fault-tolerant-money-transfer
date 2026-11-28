@@ -18,6 +18,10 @@ export type TransferListQuery =
 export type CreateTransferRequest =
   CreateTransferOperation["requestBody"]["content"]["application/json"]
 
+export type TransferBank = NonNullable<
+  CreateTransferRequest["sourceBank"]
+>
+
 export type TransferResponse =
   TransferComponents["schemas"]["TransferResponse"]
 
@@ -29,6 +33,14 @@ export type TransferPageResponse =
 
 export type RecipientLookupResponse =
   FindRecipientOperation["responses"][200]["content"]["*/*"]
+
+export type RecipientLookupQuery = NonNullable<
+  FindRecipientOperation["parameters"]["query"]
+>
+
+export type RecipientLookupBank = NonNullable<
+  RecipientLookupQuery["bank"]
+>
 
 export type TransferRequestOptions = Omit<
   ApiRequestOptions,
@@ -83,16 +95,17 @@ export function listTransfers(
 }
 
 /**
- * Verify a Bank B recipient account before initiating a transfer.
+ * Verify a recipient account in the selected destination bank.
  */
 export function verifyRecipient(
   accountNumber: string,
+  bank: RecipientLookupBank,
   options: RecipientLookupRequestOptions = {},
 ): Promise<RecipientLookupResponse> {
   const normalizedAccountNumber = accountNumber.trim()
 
   return apiGet<RecipientLookupResponse>(
-    `/api/v1/recipients/${encodeURIComponent(normalizedAccountNumber)}`,
+    `/api/v1/recipients/${encodeURIComponent(normalizedAccountNumber)}${buildQueryString({ bank })}`,
     options,
   )
 }

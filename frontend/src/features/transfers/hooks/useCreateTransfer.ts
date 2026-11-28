@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { accountQueryKeys } from "@/features/accounts/hooks/useAccounts"
+import { bankBAccountQueryKeys } from "@/features/accounts/hooks/useBankBAccounts"
 import {
   createTransfer,
   type CreateTransferRequest,
@@ -23,12 +24,14 @@ export function useCreateTransfer() {
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: accountQueryKeys.all,
-          refetchType: "none",
+        }),
+
+        queryClient.invalidateQueries({
+          queryKey: bankBAccountQueryKeys.all,
         }),
 
         queryClient.invalidateQueries({
           queryKey: transferQueryKeys.lists(),
-          refetchType: "none",
         }),
       ])
     },

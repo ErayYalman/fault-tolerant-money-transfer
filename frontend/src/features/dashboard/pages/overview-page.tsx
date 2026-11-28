@@ -14,14 +14,16 @@ import {
 } from "lucide-react"
 import { Link } from "react-router"
 
-import { useAuth } from "@/app/providers/AuthProvider"
 import { AccessDeniedPage } from "@/app/AccessDeniedPage"
+import { useAuth } from "@/app/providers/AuthProvider"
 import { AdminOverviewPage } from "@/features/dashboard/pages/admin-overview-page"
 
 import {
   type AccountSummary,
+  type BankBAccountSummary,
 } from "@/features/accounts/api/accounts.api"
 import { useAccounts } from "@/features/accounts/hooks/useAccounts"
+import { useBankBAccounts } from "@/features/accounts/hooks/useBankBAccounts"
 
 import {
   type TransferResponse,
@@ -211,36 +213,72 @@ function getGreetingName(
 }
 
 function AccountBalanceCard({
-  accounts,
-  totalElements,
+  bankAAccounts,
+  bankBAccounts,
+  bankATotalElements,
+  bankBTotalElements,
+  bankAError,
+  bankBError,
 }: {
-  accounts: AccountSummary[]
-  totalElements: number
+  bankAAccounts: AccountSummary[]
+  bankBAccounts: BankBAccountSummary[]
+  bankATotalElements: number
+  bankBTotalElements: number
+  bankAError?: unknown
+  bankBError?: unknown
 }) {
-  const balancesByCurrency = accounts.reduce<Map<string, number>>(
-    (balances, account) => {
-      if (
-        typeof account.balance !== "number" ||
-        !Number.isFinite(account.balance)
-      ) {
-        return balances
-      }
+  const groupedBalances = new Map<
+    string,
+    {
+      bank: "BANK_A" | "BANK_B"
+      currency: string
+      balance: number
+      accountCount: number
+    }
+  >()
 
-      const currency = account.currency?.toUpperCase() ?? "UNKNOWN"
+  const allAccounts = [
+    ...bankAAccounts.map((account) => ({
+      bank: "BANK_A" as const,
+      account,
+    })),
+    ...bankBAccounts.map((account) => ({
+      bank: "BANK_B" as const,
+      account,
+    })),
+  ]
 
-      balances.set(
-        currency,
-        (balances.get(currency) ?? 0) + account.balance,
-      )
+  for (const { bank, account } of allAccounts) {
+    if (
+      typeof account.balance !== "number" ||
+      !Number.isFinite(account.balance)
+    ) {
+      continue
+    }
 
-      return balances
-    },
-    new Map(),
-  )
+    const currency = account.currency?.toUpperCase() ?? "UNKNOWN"
+    const key = `${bank}:${currency}`
 
-  const balances = [...balancesByCurrency.entries()].sort(
-    ([left], [right]) => left.localeCompare(right),
-  )
+    const current = groupedBalances.get(key) ?? {
+      bank,
+      currency,
+      balance: 0,
+      accountCount: 0,
+    }
+
+    current.balance += account.balance
+    current.accountCount += 1
+
+    groupedBalances.set(key, current)
+  }
+
+  const balances = [...groupedBalances.values()].sort((a, b) => {
+    if (a.bank !== b.bank) {
+      return a.bank.localeCompare(b.bank)
+    }
+
+    return a.currency.localeCompare(b.currency)
+  })
 
   return (
     <Card className="shadow-none">
@@ -251,7 +289,8 @@ function AccountBalanceCard({
         </CardTitle>
 
         <CardDescription>
-          Bank A hesaplarınızın para birimine göre toplam bakiyesi.
+          Bank A ve Bank B hesaplarının bakiyeleri, banka ve para
+          birimine göre ayrı ayrı gösterilir.
         </CardDescription>
       </CardHeader>
 
@@ -262,33 +301,65 @@ function AccountBalanceCard({
           </p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
-            {balances.map(([currency, balance]) => (
+            {balances.map((item) => (
               <div
-                key={currency}
+                key={`${item.bank}-${item.currency}`}
                 className="rounded-xl bg-muted/40 p-4"
               >
-                <p className="text-xs font-medium text-muted-foreground">
-                  {currency === "UNKNOWN"
-                    ? "Para birimi belirtilmedi"
-                    : currency}
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {item.bank === "BANK_A" ? "Bank A" : "Bank B"}
+                  </p>
+
+                  <span className="rounded-full bg-background px-2 py-1 text-xs font-medium">
+                    {item.currency === "UNKNOWN"
+                      ? "Bilinmiyor"
+                      : item.currency}
+                  </span>
+                </div>
+
+                <p className="mt-3 text-xl font-semibold tabular-nums">
+                  {formatMoney(
+                    item.balance,
+                    item.currency === "UNKNOWN"
+                      ? undefined
+                      : item.currency,
+                  )}
                 </p>
 
-                <p className="mt-2 text-xl font-semibold tabular-nums">
-                  {formatMoney(
-                    balance,
-                    currency === "UNKNOWN" ? undefined : currency,
-                  )}
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {formatCount(item.accountCount)} hesap
                 </p>
               </div>
             ))}
           </div>
         )}
 
-        {totalElements > accounts.length && (
-          <p className="text-xs leading-5 text-muted-foreground">
-            Bakiye toplamları ilk {accounts.length} hesap üzerinden
-            hesaplandı. Tüm {formatCount(totalElements)} hesabı
-            görüntülemek için hesaplar sayfasına geçin.
+        {bankAError !== undefined && (
+          <p className="text-xs leading-5 text-destructive">
+            Bank A hesap bilgileri alınamadı:{" "}
+            {getApiErrorMessage(bankAError)}
+          </p>
+        )}
+
+        {bankBError !== undefined && (
+          <p className="text-xs leading-5 text-destructive">
+            Bank B hesap bilgileri alınamadı:{" "}
+            {getApiErrorMessage(bankBError)}
+          </p>
+        )}
+
+        {bankATotalElements > bankAAccounts.length && (
+          <p className="text-xs text-muted-foreground">
+            Bank A bakiyesi ilk {bankAAccounts.length} hesap üzerinden
+            hesaplandı.
+          </p>
+        )}
+
+        {bankBTotalElements > bankBAccounts.length && (
+          <p className="text-xs text-muted-foreground">
+            Bank B bakiyesi ilk {bankBAccounts.length} hesap üzerinden
+            hesaplandı.
           </p>
         )}
 
@@ -397,13 +468,22 @@ function CustomerOverviewPage() {
   const { user } = useAuth()
 
   const accountsQuery = useAccounts(0, ACCOUNT_PAGE_SIZE)
+  const bankBAccountsQuery = useBankBAccounts(0, ACCOUNT_PAGE_SIZE)
   const transfersQuery = useTransfers(0, TRANSFER_PAGE_SIZE)
 
   const accounts = accountsQuery.data?.content ?? []
-  const transfers = transfersQuery.data?.content ?? []
+  const bankBAccounts = bankBAccountsQuery.data?.content ?? []
+
+  const totalBankAAccounts =
+    accountsQuery.data?.totalElements ?? 0
+
+  const totalBankBAccounts =
+    bankBAccountsQuery.data?.totalElements ?? 0
 
   const totalAccounts =
-    accountsQuery.data?.totalElements ?? 0
+    totalBankAAccounts + totalBankBAccounts
+
+  const transfers = transfersQuery.data?.content ?? []
 
   const totalTransfers =
     transfersQuery.data?.totalElements ?? 0
@@ -417,8 +497,20 @@ function CustomerOverviewPage() {
     RECENT_TRANSFER_COUNT,
   )
 
+  const accountQueriesPending =
+    accountsQuery.isPending || bankBAccountsQuery.isPending
+
+  const hasAnyAccountError =
+    accountsQuery.isError || bankBAccountsQuery.isError
+
+  const allAccountQueriesFailed =
+    accountsQuery.isError && bankBAccountsQuery.isError
+
+  const combinedAccountError =
+    accountsQuery.error ?? bankBAccountsQuery.error
+
   const isInitialLoading =
-    accountsQuery.isPending || transfersQuery.isPending
+    accountQueriesPending || transfersQuery.isPending
 
   return (
     <div className="space-y-8">
@@ -444,16 +536,17 @@ function CustomerOverviewPage() {
             size="sm"
             onClick={() => {
               void accountsQuery.refetch()
+              void bankBAccountsQuery.refetch()
               void transfersQuery.refetch()
             }}
-            disabled={accountsQuery.isFetching || transfersQuery.isFetching}
+            disabled={
+              accountsQuery.isFetching ||
+              bankBAccountsQuery.isFetching ||
+              transfersQuery.isFetching
+            }
           >
             <RefreshCw
-              className={`size-4 ${
-                accountsQuery.isFetching || transfersQuery.isFetching
-                  ? "animate-spin"
-                  : ""
-              }`}
+              className={`size-4 ${accountsQuery.isFetching || bankBAccountsQuery.isFetching || transfersQuery.isFetching ? "animate-spin" : ""}`}
             />
             Yenile
           </Button>
@@ -477,13 +570,17 @@ function CustomerOverviewPage() {
         <SummaryCard
           title="Toplam hesap"
           value={
-            accountsQuery.isPending
+            accountQueriesPending
               ? "…"
-              : accountsQuery.isError
+              : hasAnyAccountError
                 ? "—"
                 : formatCount(totalAccounts)
           }
-          description="Bank A tarafındaki hesaplarınız"
+          description={
+            hasAnyAccountError
+              ? "Banka hesap bilgilerinin bir bölümü alınamadı"
+              : "Bank A ve Bank B hesaplarınız"
+          }
           icon={WalletCards}
         />
 
@@ -515,7 +612,7 @@ function CustomerOverviewPage() {
       </section>
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-        {accountsQuery.isPending ? (
+        {accountQueriesPending ? (
           <Card className="shadow-none">
             <CardContent className="flex min-h-52 items-center justify-center gap-3">
               <RefreshCw className="size-4 animate-spin text-muted-foreground" />
@@ -524,7 +621,7 @@ function CustomerOverviewPage() {
               </p>
             </CardContent>
           </Card>
-        ) : accountsQuery.isError ? (
+        ) : allAccountQueriesFailed ? (
           <Card className="border-destructive/30 shadow-none">
             <CardContent className="flex min-h-52 flex-col items-center justify-center px-6 py-8 text-center">
               <AlertCircle className="mb-3 size-7 text-destructive" />
@@ -534,15 +631,21 @@ function CustomerOverviewPage() {
               </p>
 
               <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                {getApiErrorMessage(accountsQuery.error)}
+                {getApiErrorMessage(combinedAccountError)}
               </p>
 
               <Button
                 className="mt-4"
                 size="sm"
                 variant="outline"
-                onClick={() => void accountsQuery.refetch()}
-                disabled={accountsQuery.isFetching}
+                onClick={() => {
+                  void accountsQuery.refetch()
+                  void bankBAccountsQuery.refetch()
+                }}
+                disabled={
+                  accountsQuery.isFetching ||
+                  bankBAccountsQuery.isFetching
+                }
               >
                 Tekrar Dene
               </Button>
@@ -550,8 +653,20 @@ function CustomerOverviewPage() {
           </Card>
         ) : (
           <AccountBalanceCard
-            accounts={accounts}
-            totalElements={totalAccounts}
+            bankAAccounts={accounts}
+            bankBAccounts={bankBAccounts}
+            bankATotalElements={totalBankAAccounts}
+            bankBTotalElements={totalBankBAccounts}
+            bankAError={
+              accountsQuery.isError
+                ? accountsQuery.error
+                : undefined
+            }
+            bankBError={
+              bankBAccountsQuery.isError
+                ? bankBAccountsQuery.error
+                : undefined
+            }
           />
         )}
 

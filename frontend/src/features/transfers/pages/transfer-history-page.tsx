@@ -200,6 +200,12 @@ function TransferCard({
   const status = getStatusPresentation(transfer.status)
   const date = transfer.createdAt ?? transfer.startedAt ?? transfer.updatedAt
 
+  const sourceBankLabel =
+    transfer.sourceBank === "BANK_B" ? "Bank B" : "Bank A"
+
+  const destinationBankLabel =
+    transfer.destinationBank === "BANK_A" ? "Bank A" : "Bank B"
+
   return (
     <Card className="shadow-none">
       <CardContent className="space-y-4 py-5">
@@ -211,7 +217,7 @@ function TransferCard({
 
             <div className="min-w-0">
               <p className="text-sm font-semibold">
-                Bank A → Bank B transferi
+                {sourceBankLabel} → {destinationBankLabel} transferi
               </p>
 
               <p className="mt-1 text-xs text-muted-foreground">
@@ -243,7 +249,7 @@ function TransferCard({
         <div className="grid gap-4 rounded-xl bg-muted/40 p-4 sm:grid-cols-3">
           <div>
             <p className="text-xs text-muted-foreground">
-              Kaynak hesap referansı
+              Kaynak hesap · {sourceBankLabel}
             </p>
 
             <p
@@ -256,7 +262,7 @@ function TransferCard({
 
           <div>
             <p className="text-xs text-muted-foreground">
-              Alıcı hesap referansı
+              Alıcı hesap · {destinationBankLabel}
             </p>
 
             <p
@@ -328,8 +334,8 @@ export function TransferHistoryPage() {
           </h1>
 
           <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-            Bank A hesabınızdan Bank B hesaplarına gönderdiğiniz
-            transferleri ve dağıtık işlem durumlarını görüntüleyin.
+            Bank A ve Bank B arasındaki çift yönlü transferlerinizi ve
+            dağıtık işlem durumlarını görüntüleyin.
           </p>
         </div>
 

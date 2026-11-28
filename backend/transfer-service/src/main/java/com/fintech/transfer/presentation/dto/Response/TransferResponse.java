@@ -1,5 +1,6 @@
 package com.fintech.transfer.presentation.dto.Response;
 
+import com.fintech.transfer.domain.model.BankCode;
 import com.fintech.transfer.domain.model.TransferStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -13,6 +14,9 @@ public record TransferResponse(
         UUID transferId,
         UUID correlationId,
         String idempotencyKey,
+
+        BankCode sourceBank,
+        BankCode destinationBank,
 
         UUID fromAccountId,
         UUID toAccountId,

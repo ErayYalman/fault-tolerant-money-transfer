@@ -38,6 +38,7 @@ import com.fintech.transfer.application.exception.RecipientLookupUnavailableExce
 import com.fintech.transfer.application.messaging.TransferCommandEventTypes;
 import com.fintech.transfer.domain.model.BankCode;
 import com.fintech.transfer.domain.model.RecipientAccount;
+import com.fintech.transfer.domain.port.out.BankARecipientAccountLookupPort;
 import com.fintech.transfer.domain.port.out.RecipientAccountLookupPort;
 import com.fintech.transfer.support.TransferTestSecurityConfiguration;
 import com.jayway.jsonpath.DocumentContext;
@@ -86,6 +87,9 @@ class TransferApiIntegrationTest {
         @MockitoBean
         private RecipientAccountLookupPort recipientAccountLookupPort;
 
+        @MockitoBean
+        private BankARecipientAccountLookupPort bankARecipientAccountLookupPort;
+
         @BeforeEach
         void cleanDatabase() {
                 jdbcTemplate.update("DELETE FROM inbox_messages");
@@ -102,6 +106,16 @@ class TransferApiIntegrationTest {
                                                                 "BANK-B-RECIPIENT-001",
                                                                 "TRY",
                                                                 "ACTIVE")));
+
+                when(bankARecipientAccountLookupPort.findByAccountNumber(
+                                "BANKA-RECIPIENT-001"))
+                                .thenReturn(Optional.of(
+                                                new RecipientAccount(
+                                                                UUID.fromString(
+                                                                                "33333333-3333-3333-3333-333333333333"),
+                                                                "BANKA-RECIPIENT-001",
+                                                                "TRY",
+                                                                "ACTIVE")));
         }
 
         @Test
@@ -112,6 +126,8 @@ class TransferApiIntegrationTest {
                                 {
                                   "amount": 1500.00,
                                   "currency": "TRY",
+                                  "sourceBank": "BANK_A",
+                                  "destinationBank": "BANK_B",
                                   "fromAccountId": "11111111-1111-1111-1111-111111111111",
                                   "toAccountNumber": "BANK-B-RECIPIENT-001",
                                   "idempotencyKey": "%s"
@@ -126,7 +142,9 @@ class TransferApiIntegrationTest {
                 assertThat(response.getBody())
                                 .contains("\"status\":\"DEBIT_REQUESTED\"")
                                 .contains("\"idempotencyKey\":\""
-                                                + idempotencyKey + "\"");
+                                                + idempotencyKey + "\"")
+                                .contains("\"sourceBank\":\"BANK_A\"")
+                                .contains("\"destinationBank\":\"BANK_B\"");
         }
 
         @Test
@@ -137,6 +155,8 @@ class TransferApiIntegrationTest {
                                 {
                                   "amount": 1000.00,
                                   "currency": "TRY",
+                                  "sourceBank": "BANK_A",
+                                  "destinationBank": "BANK_B",
                                   "fromAccountId": "11111111-1111-1111-1111-111111111111",
                                   "toAccountNumber": "BANK-B-RECIPIENT-001",
                                   "idempotencyKey": "%s"
@@ -174,6 +194,8 @@ class TransferApiIntegrationTest {
                                 {
                                   "amount": 1000.00,
                                   "currency": "TRY",
+                                  "sourceBank": "BANK_A",
+                                  "destinationBank": "BANK_B",
                                   "fromAccountId": "11111111-1111-1111-1111-111111111111",
                                   "toAccountNumber": "BANK-B-RECIPIENT-001",
                                   "idempotencyKey": "%s"
@@ -184,6 +206,8 @@ class TransferApiIntegrationTest {
                                 {
                                   "amount": 1500.00,
                                   "currency": "TRY",
+                                  "sourceBank": "BANK_A",
+                                  "destinationBank": "BANK_B",
                                   "fromAccountId": "11111111-1111-1111-1111-111111111111",
                                   "toAccountNumber": "BANK-B-RECIPIENT-001",
                                   "idempotencyKey": "%s"
@@ -233,6 +257,8 @@ class TransferApiIntegrationTest {
                                 {
                                   "amount": 1000.00,
                                   "currency": "TRY",
+                                  "sourceBank": "BANK_A",
+                                  "destinationBank": "BANK_B",
                                   "fromAccountId": "11111111-1111-1111-1111-111111111111",
                                   "toAccountNumber": "BANK-B-RECIPIENT-001",
                                   "idempotencyKey": "same-account-%s"
@@ -254,6 +280,8 @@ class TransferApiIntegrationTest {
                                 {
                                   "amount": 1500.00,
                                   "currency": "TRY",
+                                  "sourceBank": "BANK_A",
+                                  "destinationBank": "BANK_B",
                                   "fromAccountId": "11111111-1111-1111-1111-111111111111",
                                   "toAccountNumber": "BANK-B-RECIPIENT-001",
                                   "idempotencyKey": "%s"
@@ -313,9 +341,82 @@ class TransferApiIntegrationTest {
                 assertThat(persistedRecipientId).isEqualTo(
                                 UUID.fromString("22222222-2222-2222-2222-222222222222"));
 
+                String persistedSourceBank = jdbcTemplate.queryForObject(
+                                "SELECT source_bank FROM transfers WHERE id = ?",
+                                String.class,
+                                transferId);
+
+                String persistedDestinationBank = jdbcTemplate.queryForObject(
+                                "SELECT destination_bank FROM transfers WHERE id = ?",
+                                String.class,
+                                transferId);
+
+                assertThat(persistedSourceBank).isEqualTo("BANK_A");
+                assertThat(persistedDestinationBank).isEqualTo("BANK_B");
+
                 assertThat(status).isEqualTo("DEBIT_REQUESTED");
                 assertThat(sagaCount).isEqualTo(1L);
                 assertThat(outboxOwnerSubject).isEqualTo("customer-user-1");
+        }
+
+        @Test
+        void shouldCreateTransferFromBankBToBankA() throws Exception {
+                String idempotencyKey = "bank-b-to-a-" + UUID.randomUUID();
+                String expectedDebitEventType = TransferCommandEventTypes.debitRequested(BankCode.BANK_B);
+
+                String request = """
+                                {
+                                  "amount": 2000.00,
+                                  "currency": "TRY",
+                                  "sourceBank": "BANK_B",
+                                  "destinationBank": "BANK_A",
+                                  "fromAccountId": "44444444-4444-4444-4444-444444444444",
+                                  "toAccountNumber": "BANKA-RECIPIENT-001",
+                                  "idempotencyKey": "%s"
+                                }
+                                """.formatted(idempotencyKey);
+
+                ResponseEntity<String> response = postTransfer(request);
+
+                assertThat(response.getStatusCode())
+                                .isEqualTo(HttpStatus.CREATED);
+
+                assertThat(response.getBody())
+                                .contains("\"status\":\"DEBIT_REQUESTED\"")
+                                .contains("\"sourceBank\":\"BANK_B\"")
+                                .contains("\"destinationBank\":\"BANK_A\"");
+
+                UUID transferId = UUID.fromString(
+                                objectMapper.readTree(response.getBody())
+                                                .get("transferId")
+                                                .asText());
+
+                String persistedSourceBank = jdbcTemplate.queryForObject(
+                                "SELECT source_bank FROM transfers WHERE id = ?",
+                                String.class,
+                                transferId);
+
+                String persistedDestinationBank = jdbcTemplate.queryForObject(
+                                "SELECT destination_bank FROM transfers WHERE id = ?",
+                                String.class,
+                                transferId);
+
+                assertThat(persistedSourceBank).isEqualTo("BANK_B");
+                assertThat(persistedDestinationBank).isEqualTo("BANK_A");
+
+                Long outboxCount = jdbcTemplate.queryForObject(
+                                """
+                                                SELECT COUNT(*)
+                                                FROM outbox_events
+                                                WHERE aggregate_id = ?
+                                                  AND event_type = ?
+                                                  AND status = 'PENDING'
+                                                """,
+                                Long.class,
+                                transferId,
+                                expectedDebitEventType);
+
+                assertThat(outboxCount).isEqualTo(1L);
         }
 
         @Test
@@ -326,6 +427,8 @@ class TransferApiIntegrationTest {
                                 {
                                   "amount": 2500.00,
                                   "currency": "TRY",
+                                  "sourceBank": "BANK_A",
+                                  "destinationBank": "BANK_B",
                                   "fromAccountId": "11111111-1111-1111-1111-111111111111",
                                   "toAccountNumber": "BANK-B-RECIPIENT-001",
                                   "idempotencyKey": "%s"
@@ -371,6 +474,8 @@ class TransferApiIntegrationTest {
                                 {
                                   "amount": 1750.00,
                                   "currency": "TRY",
+                                  "sourceBank": "BANK_A",
+                                  "destinationBank": "BANK_B",
                                   "fromAccountId": "11111111-1111-1111-1111-111111111111",
                                   "toAccountNumber": "BANK-B-RECIPIENT-001",
                                   "idempotencyKey": "%s"
@@ -575,7 +680,8 @@ class TransferApiIntegrationTest {
 
                 ResponseEntity<String> response = getRecipient(
                                 "BANK-B-RECIPIENT-001",
-                                "customer-test-token");
+                                "customer-test-token",
+                                "BANK_B");
 
                 assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
                 assertThat(response.getBody())
@@ -585,6 +691,41 @@ class TransferApiIntegrationTest {
                                 .doesNotContain("accountId")
                                 .doesNotContain("balance")
                                 .doesNotContain("ownerSubject");
+
+                verify(recipientAccountLookupPort, times(1))
+                                .findByAccountNumber("BANK-B-RECIPIENT-001");
+                verifyNoInteractions(bankARecipientAccountLookupPort);
+        }
+
+        @Test
+        void shouldReturnRecipientSummaryForBankA() {
+                when(bankARecipientAccountLookupPort.findByAccountNumber(
+                                "BANKA-RECIPIENT-001"))
+                                .thenReturn(Optional.of(
+                                                new RecipientAccount(
+                                                                UUID.fromString(
+                                                                                "33333333-3333-3333-3333-333333333333"),
+                                                                "BANKA-RECIPIENT-001",
+                                                                "TRY",
+                                                                "ACTIVE")));
+
+                ResponseEntity<String> response = getRecipient(
+                                "BANKA-RECIPIENT-001",
+                                "customer-test-token",
+                                "BANK_A");
+
+                assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+                assertThat(response.getBody())
+                                .contains("BANKA-RECIPIENT-001")
+                                .contains("\"currency\":\"TRY\"")
+                                .contains("\"status\":\"ACTIVE\"")
+                                .doesNotContain("accountId")
+                                .doesNotContain("balance")
+                                .doesNotContain("ownerSubject");
+
+                verify(bankARecipientAccountLookupPort, times(1))
+                                .findByAccountNumber("BANKA-RECIPIENT-001");
+                verifyNoInteractions(recipientAccountLookupPort);
         }
 
         @Test
@@ -666,6 +807,8 @@ class TransferApiIntegrationTest {
                                 {
                                   "amount": 1500.00,
                                   "currency": "TRY",
+                                  "sourceBank": "BANK_A",
+                                  "destinationBank": "BANK_B",
                                   "fromAccountId": "11111111-1111-1111-1111-111111111111",
                                   "toAccountNumber": "BANK-B-MISSING-001",
                                   "idempotencyKey": "%s"
@@ -708,6 +851,8 @@ class TransferApiIntegrationTest {
                                 {
                                   "amount": 1500.00,
                                   "currency": "TRY",
+                                  "sourceBank": "BANK_A",
+                                  "destinationBank": "BANK_B",
                                   "fromAccountId": "11111111-1111-1111-1111-111111111111",
                                   "toAccountNumber": "BANK-B-RECIPIENT-001",
                                   "idempotencyKey": "%s"
@@ -751,6 +896,8 @@ class TransferApiIntegrationTest {
                                 {
                                   "amount": 1500.00,
                                   "currency": "TRY",
+                                  "sourceBank": "BANK_A",
+                                  "destinationBank": "BANK_B",
                                   "fromAccountId": "11111111-1111-1111-1111-111111111111",
                                   "toAccountNumber": "BANK-B-RECIPIENT-001",
                                   "idempotencyKey": "%s"
@@ -789,6 +936,8 @@ class TransferApiIntegrationTest {
                                 {
                                   "amount": 1500.00,
                                   "currency": "TRY",
+                                  "sourceBank": "BANK_A",
+                                  "destinationBank": "BANK_B",
                                   "fromAccountId": "11111111-1111-1111-1111-111111111111",
                                   "toAccountNumber": "BANK-B-RECIPIENT-001",
                                   "idempotencyKey": "%s"
@@ -864,6 +1013,8 @@ class TransferApiIntegrationTest {
                                 {
                                   "amount": 1500.00,
                                   "currency": "TRY",
+                                  "sourceBank": "BANK_A",
+                                  "destinationBank": "BANK_B",
                                   "fromAccountId": "11111111-1111-1111-1111-111111111111",
                                   "toAccountNumber": "BANK-B-RECIPIENT-001",
                                   "idempotencyKey": "%s"
@@ -932,6 +1083,23 @@ class TransferApiIntegrationTest {
                 return restTemplate.exchange(
                                 "http://localhost:" + port
                                                 + "/api/v1/recipients/" + accountNumber,
+                                HttpMethod.GET,
+                                new HttpEntity<>(headers),
+                                String.class);
+        }
+
+        private ResponseEntity<String> getRecipient(
+                        String accountNumber,
+                        String token,
+                        String bank) {
+
+                HttpHeaders headers = new HttpHeaders();
+                headers.setBearerAuth(token);
+
+                return restTemplate.exchange(
+                                "http://localhost:" + port
+                                                + "/api/v1/recipients/" + accountNumber
+                                                + "?bank=" + bank,
                                 HttpMethod.GET,
                                 new HttpEntity<>(headers),
                                 String.class);

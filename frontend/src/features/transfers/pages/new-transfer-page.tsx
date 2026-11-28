@@ -16,13 +16,20 @@ import {
   ApiTimeoutError,
 } from "@/lib/api/api-error"
 
-import { useAccounts } from "@/features/accounts/hooks/useAccounts"
-import type { AccountSummary } from "@/features/accounts/api/accounts.api"
+import {
+  useAccounts } from "@/features/accounts/hooks/useAccounts"
+import { useBankBAccounts } from "@/features/accounts/hooks/useBankBAccounts"
+
+import type {
+  AccountSummary,
+  BankBAccountSummary,
+} from "@/features/accounts/api/accounts.api"
 import { useCreateTransfer } from "@/features/transfers/hooks/useCreateTransfer"
 import { useRecipientLookup } from "@/features/transfers/hooks/useRecipientLookup"
 import { useTransferStatus } from "@/features/transfers/hooks/useTransferStatus"
 import type {
   CreateTransferRequest,
+  TransferBank,
   TransferResponse,
 } from "@/features/transfers/api/transfers.api"
 
@@ -50,11 +57,21 @@ function formatMoney(value: number | undefined): string {
   }).format(value)
 }
 
-function getAccountLabel(account: AccountSummary): string {
+type SourceAccount = AccountSummary | BankBAccountSummary
+
+function getBankLabel(bank: TransferBank): string {
+  return bank === "BANK_A" ? "Bank A" : "Bank B"
+}
+
+function getDestinationBank(sourceBank: TransferBank): TransferBank {
+  return sourceBank === "BANK_A" ? "BANK_B" : "BANK_A"
+}
+
+function getAccountLabel(account: SourceAccount): string {
   return account.accountNumber ?? account.accountId ?? "Hesap"
 }
 
-function getRecipientErrorMessage(error: unknown): string {
+function getRecipientErrorMessage(error: unknown, bank: TransferBank): string {
   if (error instanceof ApiAuthenticationError) {
     return "Oturum doğrulanamadı. Yeniden giriş yapmanız gerekiyor."
   }
@@ -81,11 +98,11 @@ function getRecipientErrorMessage(error: unknown): string {
     }
 
     if (error.status === 404) {
-      return "Bu hesap numarası Bank B üzerinde bulunamadı."
+      return `Bu hesap numarası ${getBankLabel(bank)} üzerinde bulunamadı.`
     }
 
     if (error.status === 503) {
-      return "Alıcı banka şu anda doğrulama isteğine yanıt veremiyor."
+      return `${getBankLabel(bank)} şu anda doğrulama isteğine yanıt veremiyor.`
     }
 
     if (error.status >= 500) {
@@ -179,7 +196,7 @@ function getTransferStatusLabel(
 }
 
 function isEligibleSourceAccount(
-  account: AccountSummary,
+  account: SourceAccount,
 ): boolean {
   return (
     Boolean(account.accountId) &&
@@ -203,7 +220,7 @@ function AccountSelect({
   onChange,
   disabled,
 }: {
-  accounts: AccountSummary[]
+  accounts: SourceAccount[]
   value: string
   onChange: (value: string) => void
   disabled: boolean
@@ -249,6 +266,7 @@ function RecipientVerificationStatus({
   isSuccess,
   isActive,
   currencyMatches,
+  bank,
 }: {
   isFetching: boolean
   isRequested: boolean
@@ -257,6 +275,7 @@ function RecipientVerificationStatus({
   isSuccess: boolean
   isActive: boolean
   currencyMatches: boolean
+  bank: TransferBank
 }) {
   if (!isRequested) {
     return (
@@ -285,7 +304,7 @@ function RecipientVerificationStatus({
         className="flex items-start gap-2 text-sm text-destructive"
       >
         <AlertCircle className="mt-0.5 size-4 shrink-0" />
-        {getRecipientErrorMessage(error)}
+        {getRecipientErrorMessage(error, bank)}
       </p>
     )
   }
@@ -330,6 +349,11 @@ function RecipientVerificationStatus({
 }
 
 export function NewTransferPage() {
+  const [sourceBank, setSourceBank] =
+    useState<TransferBank>("BANK_A")
+
+  const destinationBank = getDestinationBank(sourceBank)
+
   const [sourceAccountId, setSourceAccountId] = useState("")
   const [recipientAccountNumber, setRecipientAccountNumber] = useState("")
   const [verificationRequested, setVerificationRequested] = useState(false)
@@ -357,7 +381,13 @@ export function NewTransferPage() {
   const [isAmbiguousOutcome, setIsAmbiguousOutcome] =
     useState(false)
 
-  const accountsQuery = useAccounts(0, ACCOUNT_PAGE_SIZE)
+  const bankAAccountsQuery = useAccounts(0, ACCOUNT_PAGE_SIZE)
+  const bankBAccountsQuery = useBankBAccounts(0, ACCOUNT_PAGE_SIZE)
+
+  const accountsQuery =
+    sourceBank === "BANK_A"
+      ? bankAAccountsQuery
+      : bankBAccountsQuery
 
   const accounts = accountsQuery.data?.content ?? []
   const eligibleAccounts = accounts.filter(isEligibleSourceAccount)
@@ -374,6 +404,7 @@ export function NewTransferPage() {
 
   const recipientQuery = useRecipientLookup(
     normalizedRecipientNumber,
+    destinationBank,
     verificationRequested,
   )
 
@@ -490,6 +521,8 @@ const selectedAccountBalance =
     const request: CreateTransferRequest = {
       amount: parsedAmount,
       currency: "TRY",
+      sourceBank,
+      destinationBank,
       fromAccountId: selectedAccount.accountId,
       toAccountNumber: normalizedRecipientNumber,
       idempotencyKey: crypto.randomUUID(),
@@ -552,12 +585,74 @@ const selectedAccountBalance =
               </CardTitle>
 
               <CardDescription>
-                Transfer tutarının çekileceği Bank A hesabınızı seçin.
-                Yalnızca aktif TRY hesapları kullanılabilir.
+                Transfer tutarının çekileceği {getBankLabel(sourceBank)} hesabınızı
+                seçin. Yalnızca aktif TRY hesapları kullanılabilir.
               </CardDescription>
             </CardHeader>
 
             <CardContent className="space-y-4">
+              <div className="space-y-3">
+                <p className="text-sm font-medium">
+                  Gönderen banka
+                </p>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {(["BANK_A", "BANK_B"] as const).map((bank) => {
+                    const selected = sourceBank === bank
+
+                    return (
+                      <button
+                        key={bank}
+                        type="button"
+                        aria-pressed={selected}
+                        disabled={isFormLocked}
+                        onClick={() => {
+                          if (sourceBank === bank) {
+                            return
+                          }
+
+                          setSourceBank(bank)
+                          setSourceAccountId("")
+                          setRecipientAccountNumber("")
+                          setVerificationRequested(false)
+                          setAmount("")
+                          setSubmissionError(null)
+                        }}
+                        className={`flex min-h-20 flex-col items-start justify-center gap-2 rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                          selected
+                            ? "border-primary bg-primary/5 ring-1 ring-primary/30"
+                            : "border-border bg-background hover:bg-muted/50"
+                        }`}
+                      >
+                        <span className="text-sm font-semibold">
+                          {getBankLabel(bank)}
+                        </span>
+
+                        <span className="text-xs text-muted-foreground">
+                          {selected ? "Kaynak banka seçildi" : "Kaynak olarak seç"}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-4 py-3">
+                  <span className="text-sm font-medium">
+                    {getBankLabel(sourceBank)}
+                  </span>
+
+                  <ArrowLeftRight className="size-4 shrink-0 text-primary" />
+
+                  <span className="text-sm font-medium">
+                    {getBankLabel(destinationBank)}
+                  </span>
+                </div>
+
+                <p className="text-xs leading-5 text-muted-foreground">
+                  Hedef banka, seçtiğiniz kaynak bankaya göre otomatik belirlenir.
+                </p>
+              </div>
+
               {accountsQuery.isPending ? (
                 <AccountLoadingState />
               ) : accountsQuery.isError ? (
@@ -643,8 +738,8 @@ const selectedAccountBalance =
               </CardTitle>
 
               <CardDescription>
-                Bank B alıcısının hesap numarasını girin ve transfer
-                öncesinde doğrulayın.
+                {getBankLabel(destinationBank)} üzerinde bulunan alıcının hesap
+                numarasını girin ve transfer öncesinde doğrulayın.
               </CardDescription>
             </CardHeader>
 
@@ -664,7 +759,11 @@ const selectedAccountBalance =
                     onChange={(event) =>
                       handleRecipientNumberChange(event.target.value)
                     }
-                    placeholder="BANK-B-RECIPIENT-001"
+                    placeholder={
+                      destinationBank === "BANK_A"
+                        ? "BANKA-..."
+                        : "BANKB-..."
+                    }
                     maxLength={50}
                     autoComplete="off"
                     disabled={isFormLocked}
@@ -705,6 +804,7 @@ const selectedAccountBalance =
                 isSuccess={recipientQuery.isSuccess}
                 isActive={Boolean(isRecipientActive)}
                 currencyMatches={Boolean(recipientCurrencyMatches)}
+                bank={destinationBank}
               />
 
               {recipientQuery.isError && verificationRequested && (
@@ -858,6 +958,16 @@ const selectedAccountBalance =
                 </p>
               </div>
 
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">
+                  Transfer yönü
+                </p>
+
+                <p className="text-sm font-semibold">
+                  {getBankLabel(sourceBank)} → {getBankLabel(destinationBank)}
+                </p>
+              </div>
+
               <div className="border-t border-border/70 pt-4">
                 <p className="text-xs text-muted-foreground">
                   Transfer tutarı
@@ -1006,6 +1116,22 @@ const selectedAccountBalance =
                   </p>
                 </div>
 
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">
+                    Transfer yönü
+                  </p>
+
+                  <p className="text-sm font-semibold">
+                    {getBankLabel(
+                      displayedTransfer.sourceBank ?? sourceBank,
+                    )}{" "}
+                    →{" "}
+                    {getBankLabel(
+                      displayedTransfer.destinationBank ?? destinationBank,
+                    )}
+                  </p>
+                </div>
+
                 <div>
                   <p className="text-xs text-muted-foreground">
                     Tutar
@@ -1019,7 +1145,7 @@ const selectedAccountBalance =
                 <div className="rounded-lg bg-muted p-3 text-xs leading-5 text-muted-foreground">
                   {displayedTransfer.status === "COMPLETED" && (
                     <p>
-                      Transfer başarıyla tamamlandı. Bank B hesabına para
+                      Transfer başarıyla tamamlandı. Alıcı bankadaki hesaba para
                       aktarımı gerçekleştirildi.
                     </p>
                   )}
