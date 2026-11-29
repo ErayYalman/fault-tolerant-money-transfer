@@ -33,6 +33,10 @@ export function useCreateTransfer() {
         queryClient.invalidateQueries({
           queryKey: transferQueryKeys.lists(),
         }),
+
+        queryClient.invalidateQueries({
+          queryKey: transferQueryKeys.dashboards(),
+        }),
       ])
     },
   })

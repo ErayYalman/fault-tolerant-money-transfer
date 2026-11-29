@@ -31,6 +31,8 @@ import {
 } from "@/features/transfers/api/transfers.api"
 import { useTransfers } from "@/features/transfers/hooks/useTransfers"
 
+import { TransferActivitySection } from "@/features/dashboard/components/transfer-activity-section"
+
 import {
   ApiAuthenticationError,
   ApiError,
@@ -748,6 +750,8 @@ function CustomerOverviewPage() {
           </CardContent>
         </Card>
       </section>
+
+      <TransferActivitySection />
 
       <section className="space-y-4">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">

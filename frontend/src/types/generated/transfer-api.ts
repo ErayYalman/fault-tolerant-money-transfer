@@ -54,6 +54,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transfers/dashboard/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get transfer dashboard summary
+         * @description Returns daily transfer summary for the authenticated customer
+         *     within the requested business date range. Results are isolated
+         *     by the JWT subject claim.
+         */
+        get: operations["getDashboardSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recipients/{accountNumber}": {
         parameters: {
             query?: never;
@@ -167,6 +189,36 @@ export interface components {
             totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        Totals: {
+            /** Format: int64 */
+            totalTransfers?: number;
+            /** Format: int64 */
+            completedTransfers?: number;
+            /** Format: int64 */
+            unsuccessfulTransfers?: number;
+            /** Format: int64 */
+            inProgressTransfers?: number;
+        };
+        TransferDailySummaryResponse: {
+            /** Format: date */
+            transferDate?: string;
+            /** Format: int64 */
+            totalTransfers?: number;
+            /** Format: int64 */
+            completedTransfers?: number;
+            /** Format: int64 */
+            unsuccessfulTransfers?: number;
+            /** Format: int64 */
+            inProgressTransfers?: number;
+        };
+        TransferDashboardSummaryResponse: {
+            /** Format: date */
+            fromDate?: string;
+            /** Format: date */
+            toDate?: string;
+            totals?: components["schemas"]["Totals"];
+            daily?: components["schemas"]["TransferDailySummaryResponse"][];
         };
         RecipientLookupResponse: {
             accountNumber?: string;
@@ -374,6 +426,58 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TransferResponse"];
+                };
+            };
+        };
+    };
+    getDashboardSummary: {
+        parameters: {
+            query: {
+                /** @description Start date (inclusive), format yyyy-MM-dd */
+                fromDate: string;
+                /** @description End date (inclusive), format yyyy-MM-dd */
+                toDate: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dashboard summary returned */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransferDashboardSummaryResponse"];
+                };
+            };
+            /** @description Invalid date range */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransferDashboardSummaryResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransferDashboardSummaryResponse"];
+                };
+            };
+            /** @description CUSTOMER role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransferDashboardSummaryResponse"];
                 };
             };
         };

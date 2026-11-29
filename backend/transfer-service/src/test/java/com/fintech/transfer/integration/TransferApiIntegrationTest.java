@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -1100,6 +1101,160 @@ class TransferApiIntegrationTest {
                                 "http://localhost:" + port
                                                 + "/api/v1/recipients/" + accountNumber
                                                 + "?bank=" + bank,
+                                HttpMethod.GET,
+                                new HttpEntity<>(headers),
+                                String.class);
+        }
+
+        @Test
+        void shouldReturnDashboardSummaryForAuthenticatedCustomer() throws Exception {
+                // Day 1: 1 COMPLETED transfer
+                UUID transferCompleted = createTransfer(
+                                "customer-test-token",
+                                "dashboard-completed-");
+
+                // Day 2: 1 CREDIT_FAILED transfer
+                UUID transferCreditFailed = createTransfer(
+                                "customer-test-token",
+                                "dashboard-credit-failed-");
+
+                // Day 2: 1 COMPENSATED transfer
+                UUID transferCompensated = createTransfer(
+                                "customer-test-token",
+                                "dashboard-compensated-");
+
+                // Day 3: 1 PENDING transfer
+                UUID transferPending = createTransfer(
+                                "customer-test-token",
+                                "dashboard-pending-");
+
+                // Another customer's transfer (should NOT be counted)
+                createTransfer(
+                                "another-customer-test-token",
+                                "dashboard-other-");
+
+                // Set specific dates via direct DB updates
+                jdbcTemplate.update(
+                                "UPDATE transfers SET created_at = ? WHERE id = ?",
+                                java.sql.Timestamp.from(java.time.Instant.parse("2026-10-20T10:00:00Z")),
+                                transferCompleted);
+
+                jdbcTemplate.update(
+                                "UPDATE transfers SET created_at = ? WHERE id = ?",
+                                java.sql.Timestamp.from(java.time.Instant.parse("2026-10-21T10:00:00Z")),
+                                transferCreditFailed);
+
+                jdbcTemplate.update(
+                                "UPDATE transfers SET created_at = ? WHERE id = ?",
+                                java.sql.Timestamp.from(java.time.Instant.parse("2026-10-21T11:00:00Z")),
+                                transferCompensated);
+
+                jdbcTemplate.update(
+                                "UPDATE transfers SET created_at = ? WHERE id = ?",
+                                java.sql.Timestamp.from(java.time.Instant.parse("2026-10-22T10:00:00Z")),
+                                transferPending);
+
+                // Update statuses via saga or direct status column
+                // transferCompleted stays as initial DEBIT_REQUESTED -> we need COMPLETED
+                // Let's just set statuses directly in DB for test purposes
+                jdbcTemplate.update(
+                                "UPDATE transfers SET status = 'COMPLETED' WHERE id = ?",
+                                transferCompleted);
+                jdbcTemplate.update(
+                                "UPDATE transfers SET status = 'CREDIT_FAILED' WHERE id = ?",
+                                transferCreditFailed);
+                jdbcTemplate.update(
+                                "UPDATE transfers SET status = 'COMPENSATED' WHERE id = ?",
+                                transferCompensated);
+                // transferPending stays as DEBIT_REQUESTED (in progress)
+
+                LocalDate fromDate = LocalDate.of(2026, 10, 20);
+                LocalDate toDate = LocalDate.of(2026, 10, 22);
+
+                ResponseEntity<String> response = getDashboardSummary(
+                                "customer-test-token",
+                                fromDate,
+                                toDate);
+
+                assertThat(response.getStatusCode())
+                                .isEqualTo(HttpStatus.OK);
+
+                JsonNode body = objectMapper.readTree(response.getBody());
+
+                // Totals
+                JsonNode totals = body.path("totals");
+                assertThat(totals.path("totalTransfers").asLong()).isEqualTo(4);
+                assertThat(totals.path("completedTransfers").asLong()).isEqualTo(1);
+                assertThat(totals.path("unsuccessfulTransfers").asLong()).isEqualTo(2);
+                assertThat(totals.path("inProgressTransfers").asLong()).isEqualTo(1);
+
+                // Daily list
+                JsonNode daily = body.path("daily");
+                assertThat(daily).hasSize(3);
+
+                // Day 1 (2026-10-20): 1 COMPLETED
+                JsonNode day1 = daily.get(0);
+                assertThat(day1.path("transferDate").asText()).isEqualTo("2026-10-20");
+                assertThat(day1.path("totalTransfers").asLong()).isEqualTo(1);
+                assertThat(day1.path("completedTransfers").asLong()).isEqualTo(1);
+                assertThat(day1.path("unsuccessfulTransfers").asLong()).isZero();
+                assertThat(day1.path("inProgressTransfers").asLong()).isZero();
+
+                // Day 2 (2026-10-21): 1 CREDIT_FAILED + 1 COMPENSATED = 2 unsuccessful
+                JsonNode day2 = daily.get(1);
+                assertThat(day2.path("transferDate").asText()).isEqualTo("2026-10-21");
+                assertThat(day2.path("totalTransfers").asLong()).isEqualTo(2);
+                assertThat(day2.path("completedTransfers").asLong()).isZero();
+                assertThat(day2.path("unsuccessfulTransfers").asLong()).isEqualTo(2);
+                assertThat(day2.path("inProgressTransfers").asLong()).isZero();
+
+                // Day 3 (2026-10-22): 1 PENDING (DEBIT_REQUESTED = in progress)
+                JsonNode day3 = daily.get(2);
+                assertThat(day3.path("transferDate").asText()).isEqualTo("2026-10-22");
+                assertThat(day3.path("totalTransfers").asLong()).isEqualTo(1);
+                assertThat(day3.path("completedTransfers").asLong()).isZero();
+                assertThat(day3.path("unsuccessfulTransfers").asLong()).isZero();
+                assertThat(day3.path("inProgressTransfers").asLong()).isEqualTo(1);
+
+                assertThat(body.path("fromDate").asText()).isEqualTo("2026-10-20");
+                assertThat(body.path("toDate").asText()).isEqualTo("2026-10-22");
+        }
+
+        @Test
+        void shouldRejectDashboardSummaryWhenFromDateAfterToDate() {
+                ResponseEntity<String> response = getDashboardSummary(
+                                "customer-test-token",
+                                LocalDate.of(2026, 10, 22),
+                                LocalDate.of(2026, 10, 20));
+
+                assertThat(response.getStatusCode())
+                                .isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+
+        @Test
+        void shouldRejectOperationsUserFromDashboardSummary() {
+                ResponseEntity<String> response = getDashboardSummary(
+                                "operations-test-token",
+                                LocalDate.of(2026, 10, 20),
+                                LocalDate.of(2026, 10, 22));
+
+                assertThat(response.getStatusCode())
+                                .isEqualTo(HttpStatus.FORBIDDEN);
+        }
+
+        private ResponseEntity<String> getDashboardSummary(
+                        String token,
+                        LocalDate fromDate,
+                        LocalDate toDate) {
+
+                HttpHeaders headers = new HttpHeaders();
+                headers.setBearerAuth(token);
+
+                return restTemplate.exchange(
+                                "http://localhost:" + port
+                                                + "/api/v1/transfers/dashboard/summary"
+                                                + "?fromDate=" + fromDate
+                                                + "&toDate=" + toDate,
                                 HttpMethod.GET,
                                 new HttpEntity<>(headers),
                                 String.class);

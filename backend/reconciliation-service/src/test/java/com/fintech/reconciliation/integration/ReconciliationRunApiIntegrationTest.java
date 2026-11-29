@@ -997,14 +997,20 @@ class ReconciliationRunApiIntegrationTest {
                                                 0.91,
                                                 "iforest-test-v1",
                                                 true,
-                                                firstScoredAt),
+                                                firstScoredAt,
+                                                null,
+                                                null,
+                                                0.70),
                                 new AnomalyScoreRecord(
                                                 transfer2,
                                                 correlation2,
                                                 0.12,
                                                 "iforest-test-v1",
                                                 false,
-                                                secondScoredAt));
+                                                secondScoredAt,
+                                                null,
+                                                null,
+                                                0.70));
 
                 when(analysisService.analyze(
                                 any(Instant.class),
@@ -1045,6 +1051,9 @@ class ReconciliationRunApiIntegrationTest {
                 assertThat(anomalyScores.get(0).path("isAnomaly").asBoolean())
                                 .isTrue();
 
+                assertThat(anomalyScores.get(0).path("anomalyScoreThreshold").asDouble())
+                                .isEqualTo(0.70);
+
                 assertThat(anomalyScores.get(0).path("scoredAt").asText())
                                 .isEqualTo(firstScoredAt.toString());
 
@@ -1075,6 +1084,18 @@ class ReconciliationRunApiIntegrationTest {
                 assertThat(savedScores).isEqualTo(2);
                 assertThat(savedAnomalies).isEqualTo(1);
 
+                Double persistedThreshold = jdbcTemplate.queryForObject(
+                                """
+                                                SELECT anomaly_score_threshold
+                                                FROM anomaly_scores
+                                                WHERE run_id = ? AND transfer_id = ?
+                                                """,
+                                Double.class,
+                                runId,
+                                transfer1);
+
+                assertThat(persistedThreshold).isEqualTo(0.70);
+
                 HttpHeaders detailHeaders = new HttpHeaders();
                 detailHeaders.setBearerAuth("operations-test-token");
 
@@ -1096,6 +1117,9 @@ class ReconciliationRunApiIntegrationTest {
 
                 assertThat(details.at("/anomalySummary/anomalyCount").asLong())
                                 .isEqualTo(1);
+
+                assertThat(details.at("/anomalyScores/0/anomalyScoreThreshold").asDouble())
+                                .isEqualTo(0.70);
         }
 
         @Test
@@ -1148,7 +1172,8 @@ class ReconciliationRunApiIntegrationTest {
                                 true,
                                 completedAt,
                                 transferDetails,
-                                features);
+                                features,
+                                0.70);
 
                 when(analysisService.analyze(
                                 any(Instant.class),
@@ -1216,5 +1241,8 @@ class ReconciliationRunApiIntegrationTest {
 
                 assertThat(record.at("/features/transactionsLast1h").asInt())
                                 .isEqualTo(3);
+
+                assertThat(record.path("anomalyScoreThreshold").asDouble())
+                                .isEqualTo(0.70);
         }
 }

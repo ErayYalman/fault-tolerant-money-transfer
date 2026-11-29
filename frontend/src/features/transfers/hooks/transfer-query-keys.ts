@@ -8,4 +8,19 @@ export const transferQueryKeys = {
 
   detail: (subject: string, transferId: string) =>
     ["transfers", "detail", subject, transferId] as const,
+
+  dashboards: () => ["transfers", "dashboard"] as const,
+
+  dashboard: (
+    subject: string,
+    fromDate: string,
+    toDate: string,
+  ) =>
+    [
+      "transfers",
+      "dashboard",
+      subject,
+      fromDate,
+      toDate,
+    ] as const,
 }

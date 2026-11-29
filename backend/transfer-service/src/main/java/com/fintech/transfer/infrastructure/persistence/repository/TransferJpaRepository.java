@@ -1,6 +1,7 @@
 package com.fintech.transfer.infrastructure.persistence.repository;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,6 +13,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.fintech.transfer.infrastructure.persistence.entity.TransferJpaEntity;
+import com.fintech.transfer.infrastructure.persistence.projection.TransferDailySummaryProjection;
 
 public interface TransferJpaRepository
         extends JpaRepository<TransferJpaEntity, UUID> {
@@ -60,4 +62,52 @@ public interface TransferJpaRepository
     Page<TransferJpaEntity> findByOwnerSubjectOrderByCreatedAtDescIdDesc(
             String ownerSubject,
             Pageable pageable);
+
+    @Query(value = """
+            SELECT
+                CAST(
+                    t.created_at AT TIME ZONE 'Europe/Istanbul'
+                    AS DATE
+                ) AS "transferDate",
+
+                COUNT(*) AS "totalTransfers",
+
+                COUNT(*) FILTER (
+                    WHERE t.status = 'COMPLETED'
+                ) AS "completedTransfers",
+
+                COUNT(*) FILTER (
+                    WHERE t.status IN (
+                        'DEBIT_FAILED',
+                        'CREDIT_FAILED',
+                        'COMPENSATED'
+                    )
+                ) AS "unsuccessfulTransfers",
+
+                COUNT(*) FILTER (
+                    WHERE t.status NOT IN (
+                        'COMPLETED',
+                        'DEBIT_FAILED',
+                        'CREDIT_FAILED',
+                        'COMPENSATED'
+                    )
+                ) AS "inProgressTransfers"
+
+            FROM transfers t
+
+            WHERE t.owner_subject = :ownerSubject
+              AND t.created_at >= :fromInclusive
+              AND t.created_at < :toExclusive
+
+            GROUP BY CAST(
+                t.created_at AT TIME ZONE 'Europe/Istanbul'
+                AS DATE
+            )
+
+            ORDER BY "transferDate"
+            """, nativeQuery = true)
+    List<TransferDailySummaryProjection> findDailySummaryByOwnerSubject(
+            @Param("ownerSubject") String ownerSubject,
+            @Param("fromInclusive") Instant fromInclusive,
+            @Param("toExclusive") Instant toExclusive);
 }

@@ -42,6 +42,14 @@ export type RecipientLookupBank = NonNullable<
   RecipientLookupQuery["bank"]
 >
 
+export type TransferDashboardSummary =
+  TransferComponents["schemas"]["TransferDashboardSummaryResponse"]
+
+export interface TransferDashboardSummaryQuery {
+  fromDate: string
+  toDate: string
+}
+
 export type TransferRequestOptions = Omit<
   ApiRequestOptions,
   "method" | "body"
@@ -106,6 +114,20 @@ export function verifyRecipient(
 
   return apiGet<RecipientLookupResponse>(
     `/api/v1/recipients/${encodeURIComponent(normalizedAccountNumber)}${buildQueryString({ bank })}`,
+    options,
+  )
+}
+
+/**
+ * Get transfer dashboard summary for the authenticated customer
+ * within the requested business date range.
+ */
+export function getTransferDashboardSummary(
+  query: TransferDashboardSummaryQuery,
+  options: TransferRequestOptions = {},
+): Promise<TransferDashboardSummary> {
+  return apiGet<TransferDashboardSummary>(
+    `/api/v1/transfers/dashboard/summary${buildQueryString(query)}`,
     options,
   )
 }
