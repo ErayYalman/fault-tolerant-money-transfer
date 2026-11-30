@@ -23,6 +23,7 @@ import {
 
 import { PlatformObservabilitySection } from "@/features/dashboard/components/platform-observability-section"
 import { DemoFaultControlSection } from "@/features/dashboard/components/demo-fault-control-section"
+import { DemoKafkaOutageGuide } from "@/features/dashboard/components/demo-kafka-outage-guide"
 
 interface AdminAccessCardProps {
   title: string
@@ -152,6 +153,8 @@ export function AdminOverviewPage() {
       </Card>
 
       <DemoFaultControlSection />
+
+      <DemoKafkaOutageGuide />
 
       <PlatformObservabilitySection />
 
