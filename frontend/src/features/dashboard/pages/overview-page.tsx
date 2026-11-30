@@ -1,3 +1,5 @@
+import { useState } from "react"
+
 import {
   Activity,
   AlertCircle,
@@ -31,6 +33,9 @@ import {
 } from "@/features/transfers/api/transfers.api"
 import { useTransfers } from "@/features/transfers/hooks/useTransfers"
 
+import { DailyMetricsCharts } from "@/features/reconciliation/components/daily-metrics-charts"
+import { useReconciliationDailySummary } from "@/features/reconciliation/hooks/useReconciliation"
+
 import { TransferActivitySection } from "@/features/dashboard/components/transfer-activity-section"
 
 import {
@@ -52,6 +57,45 @@ import {
 const ACCOUNT_PAGE_SIZE = 100
 const TRANSFER_PAGE_SIZE = 20
 const RECENT_TRANSFER_COUNT = 5
+
+const OPERATIONS_RANGE_PRESETS = [
+  { days: 7, label: "7 gün" },
+  { days: 30, label: "30 gün" },
+  { days: 90, label: "90 gün" },
+  { days: 365, label: "1 yıl" },
+] as const
+
+function getIstanbulBusinessDate(): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Istanbul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date())
+
+  const values = new Map(
+    parts.map((part) => [part.type, part.value]),
+  )
+
+  const year = values.get("year") ?? "2026"
+  const month = values.get("month") ?? "01"
+  const day = values.get("day") ?? "01"
+
+  return `${year}-${month}-${day}`
+}
+
+function shiftBusinessDate(value: string, days: number): string {
+  const date = new Date(`${value}T00:00:00.000Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+
+  return date.toISOString().slice(0, 10)
+}
+
+function formatBusinessDate(value: string): string {
+  const [year, month, day] = value.split("-")
+
+  return `${day}.${month}.${year}`
+}
 
 const STATUS_PRESENTATIONS: Record<
   TransferStatus,
@@ -866,108 +910,367 @@ function CustomerOverviewPage() {
 }
 
 function OperationsOverviewPage() {
+  const [rangeDays, setRangeDays] = useState(30)
+
+  const today = getIstanbulBusinessDate()
+  const fromDate = shiftBusinessDate(today, -(rangeDays - 1))
+
+  const summaryQuery = useReconciliationDailySummary({
+    fromDate,
+    toDate: today,
+  })
+
+  const summary = summaryQuery.data
+  const dailyItems = summary?.daily ?? []
+
+  const hasScoringWarning =
+    (summary?.incompleteAnomalyScoringDays ?? 0) > 0 ||
+    (summary?.anomalyScoringFailedCount ?? 0) > 0
+
   return (
     <div className="space-y-8">
-      <section className="space-y-2">
-        <p className="text-xs font-semibold tracking-[0.16em] text-primary">
-          OPERASYON
-        </p>
+      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="space-y-2">
+          <p className="text-xs font-semibold tracking-[0.16em] text-primary">
+            OPERASYON
+          </p>
 
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          Operasyon çalışma alanı
-        </h1>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            Operasyon çalışma alanı
+          </h1>
 
-        <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
-          Dağıtık para transferi altyapısının mutabakat ve anomali
-          değerlendirme süreçlerini yönetin.
-        </p>
+          <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
+            Dağıtık para transferi altyapısının mutabakat
+            performansını, tespit edilen tutarsızlıkları ve
+            anomali değerlendirme süreçlerini takip edin.
+          </p>
+        </div>
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void summaryQuery.refetch()}
+          disabled={summaryQuery.isFetching}
+        >
+          <RefreshCw
+            className={`size-4 ${
+              summaryQuery.isFetching ? "animate-spin" : ""
+            }`}
+          />
+          Verileri Yenile
+        </Button>
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-2">
-        <Card className="shadow-none">
-          <CardHeader>
-            <div className="mb-2 flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Activity className="size-5" />
-            </div>
+      <section className="space-y-4">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-base font-semibold">
+              Mutabakat performansı
+            </h2>
 
-            <CardTitle>Mutabakat Merkezi</CardTitle>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {formatBusinessDate(fromDate)}
+              {" – "}
+              {formatBusinessDate(today)}
+              {" · "}
+              Günlük son başarılı mutabakat sonuçları
+            </p>
+          </div>
 
-            <CardDescription>
-              Transfer kayıtlarını ve iki banka sistemindeki ledger
-              hareketlerini belirli bir iş günü için karşılaştırın.
-            </CardDescription>
-          </CardHeader>
+          <div className="flex flex-wrap gap-2">
+            {OPERATIONS_RANGE_PRESETS.map((preset) => (
+              <Button
+                key={preset.days}
+                size="sm"
+                variant={
+                  rangeDays === preset.days
+                    ? "default"
+                    : "outline"
+                }
+                onClick={() => setRangeDays(preset.days)}
+                disabled={summaryQuery.isFetching}
+              >
+                {preset.label}
+              </Button>
+            ))}
+          </div>
+        </div>
 
-          <CardContent className="space-y-4">
-            <div className="space-y-2 text-sm text-muted-foreground">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-primary" />
-                Kural tabanlı tutarsızlık kontrolleri
+        {summaryQuery.isPending ? (
+          <Card className="shadow-none">
+            <CardContent className="flex min-h-48 items-center justify-center gap-3">
+              <RefreshCw className="size-5 animate-spin text-muted-foreground" />
+
+              <p className="text-sm text-muted-foreground">
+                Mutabakat verileri yükleniyor...
+              </p>
+            </CardContent>
+          </Card>
+        ) : summaryQuery.isError && !summary ? (
+          <Card className="border-destructive/30 shadow-none">
+            <CardContent className="flex min-h-48 flex-col items-center justify-center px-6 py-8 text-center">
+              <AlertCircle className="mb-3 size-7 text-destructive" />
+
+              <p className="text-sm font-semibold">
+                Mutabakat verileri yüklenemedi
+              </p>
+
+              <p className="mt-2 max-w-lg text-xs leading-5 text-muted-foreground">
+                {getApiErrorMessage(summaryQuery.error)}
+              </p>
+
+              <Button
+                className="mt-4"
+                size="sm"
+                variant="outline"
+                onClick={() => void summaryQuery.refetch()}
+                disabled={summaryQuery.isFetching}
+              >
+                Tekrar Dene
+              </Button>
+            </CardContent>
+          </Card>
+        ) : summary ? (
+          <div className="space-y-4">
+            {summaryQuery.isRefetchError && (
+              <div
+                role="status"
+                className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground"
+              >
+                Güncel veriler alınamadı. Son başarılı sorgudaki
+                sonuçlar gösterilmeye devam ediyor.
               </div>
+            )}
 
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-primary" />
-                Bank A ve Bank B ledger karşılaştırması
-              </div>
-
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-primary" />
-                Mutabakat koşusu ve sonuç ayrıntıları
-              </div>
-            </div>
-
-            <Button
-              className="w-full"
-              render={<Link to="/operations/reconciliation" />}
+            <section
+              aria-label="Mutabakat performans özeti"
+              className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
             >
-              Mutabakat Merkezini Aç
-              <ArrowUpRight className="size-4" />
-            </Button>
-          </CardContent>
-        </Card>
+              <SummaryCard
+                title="Tamamlanan gün"
+                value={formatCount(summary.completedDays ?? 0)}
+                description="Başarılı mutabakat bulunan iş günü"
+                icon={CalendarClock}
+              />
 
-        <Card className="shadow-none">
-          <CardHeader>
-            <div className="mb-2 flex size-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-800">
-              <ShieldAlert className="size-5" />
-            </div>
+              <SummaryCard
+                title="İncelenen transfer"
+                value={formatCount(summary.transfersChecked ?? 0)}
+                description="Günlük son başarılı çalışmalardaki toplam"
+                icon={ArrowLeftRight}
+              />
 
-            <CardTitle>Anomali İzleme</CardTitle>
+              <SummaryCard
+                title="Mutabakat farkı"
+                value={formatCount(summary.discrepanciesFound ?? 0)}
+                description="Tespit edilen tutarsızlık sayısı"
+                icon={AlertCircle}
+              />
 
-            <CardDescription>
-              Mutabakat çalışmaları sırasında makine öğrenmesi
-              tarafından skorlanan transferleri inceleyin.
-            </CardDescription>
-          </CardHeader>
+              <SummaryCard
+                title="Anomali"
+                value={formatCount(summary.anomaliesFound ?? 0)}
+                description="Model tarafından anomali işaretlenen transfer"
+                icon={ShieldAlert}
+              />
+            </section>
 
-          <CardContent className="space-y-4">
-            <div className="space-y-2 text-sm text-muted-foreground">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-primary" />
-                Anomali ve normal sınıflandırmaları
+            {hasScoringWarning && (
+              <div
+                role="status"
+                className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4"
+              >
+                <AlertCircle className="mt-0.5 size-5 shrink-0 text-amber-700" />
+
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold">
+                    Anomali puanlamasında eksik sonuçlar var
+                  </p>
+
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    {formatCount(
+                      summary.incompleteAnomalyScoringDays ?? 0,
+                    )}
+                    {" "}günde kısmi veya kullanılamayan puanlama
+                    durumu bulunuyor. Başarısız puanlama denemesi:
+                    {" "}
+                    {formatCount(
+                      summary.anomalyScoringFailedCount ?? 0,
+                    )}.
+                    Bu nedenle anomali sayıları eksik olabilir.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {dailyItems.length > 0 ? (
+              <DailyMetricsCharts
+                items={dailyItems}
+                fromDate={fromDate}
+                toDate={today}
+              />
+            ) : (
+              <Card className="border-dashed shadow-none">
+                <CardContent className="flex min-h-52 flex-col items-center justify-center px-6 py-8 text-center">
+                  <CalendarClock className="mb-3 size-8 text-muted-foreground" />
+
+                  <p className="text-sm font-semibold">
+                    Bu dönemde başarılı mutabakat bulunamadı
+                  </p>
+
+                  <p className="mt-1 max-w-lg text-xs leading-5 text-muted-foreground">
+                    Seçilen tarih aralığında grafik oluşturulabilecek
+                    tamamlanmış bir günlük mutabakat sonucu yok.
+                    Başarısız ve devam eden çalışmaları rapor
+                    sayfasındaki çalışma geçmişinden inceleyebilirsiniz.
+                  </p>
+
+                  <Button
+                    className="mt-4"
+                    size="sm"
+                    variant="outline"
+                    render={<Link to="/operations/reports" />}
+                  >
+                    Çalışma Geçmişini Aç
+                    <ArrowUpRight className="size-4" />
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+
+            <p className="text-[11px] leading-5 text-muted-foreground">
+              Özet ve grafikler, her iş günü için yalnızca en son
+              başarılı mutabakat çalışmasını içerir. Tekrarlanan,
+              başarısız veya devam eden bütün çalışmalar için
+              Mutabakat Raporları sayfasını kullanın.
+            </p>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-base font-semibold">
+            Operasyon modülleri
+          </h2>
+
+          <p className="mt-1 text-xs text-muted-foreground">
+            Mutabakat, anomali ve geçmiş çalışma kayıtlarına erişin.
+          </p>
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-3">
+          <Card className="shadow-none">
+            <CardHeader>
+              <div className="mb-2 flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Activity className="size-5" />
               </div>
 
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-primary" />
-                Model sürümleri ve istatistiksel skorlar
+              <CardTitle>Mutabakat Merkezi</CardTitle>
+
+              <CardDescription>
+                Transfer kayıtlarını ve iki banka sistemindeki ledger
+                hareketlerini belirli bir iş günü için karşılaştırın.
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent className="space-y-4">
+              <div className="space-y-2 text-sm text-muted-foreground">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="size-4 text-primary" />
+                  Kural tabanlı tutarsızlık kontrolleri
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="size-4 text-primary" />
+                  Bank A ve Bank B ledger karşılaştırması
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="size-4 text-primary" />
+                  Mutabakat koşusu ve sonuç ayrıntıları
+                </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-primary" />
-                Çalışma bazlı anomali sonuçları
-              </div>
-            </div>
+              <Button
+                className="w-full"
+                render={<Link to="/operations/reconciliation" />}
+              >
+                Mutabakat Merkezini Aç
+                <ArrowUpRight className="size-4" />
+              </Button>
+            </CardContent>
+          </Card>
 
-            <Button
-              className="w-full"
-              variant="outline"
-              render={<Link to="/operations/anomalies" />}
-            >
-              Anomali İzlemeyi Aç
-              <ArrowUpRight className="size-4" />
-            </Button>
-          </CardContent>
-        </Card>
+          <Card className="shadow-none">
+            <CardHeader>
+              <div className="mb-2 flex size-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-800">
+                <ShieldAlert className="size-5" />
+              </div>
+
+              <CardTitle>Anomali İzleme</CardTitle>
+
+              <CardDescription>
+                Mutabakat çalışmaları sırasında makine öğrenmesi
+                tarafından skorlanan transferleri inceleyin.
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent className="space-y-4">
+              <div className="space-y-2 text-sm text-muted-foreground">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="size-4 text-primary" />
+                  Anomali ve normal sınıflandırmaları
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="size-4 text-primary" />
+                  Model sürümleri ve istatistiksel skorlar
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="size-4 text-primary" />
+                  Çalışma bazlı anomali sonuçları
+                </div>
+              </div>
+
+              <Button
+                className="w-full"
+                variant="outline"
+                render={<Link to="/operations/anomalies" />}
+              >
+                Anomali İzlemeyi Aç
+                <ArrowUpRight className="size-4" />
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardHeader>
+              <div className="mb-2 flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <CalendarClock className="size-5" />
+              </div>
+
+              <CardTitle>Mutabakat Raporları</CardTitle>
+
+              <CardDescription>
+                Tarih aralığına göre günlük metrikleri, anomali
+                sonuçlarını ve tüm mutabakat çalışma geçmişini inceleyin.
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent>
+              <Button
+                className="w-full"
+                variant="outline"
+                render={<Link to="/operations/reports" />}
+              >
+                Raporları Görüntüle
+                <ArrowUpRight className="size-4" />
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
       </section>
 
       <Card className="shadow-none">

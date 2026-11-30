@@ -120,6 +120,7 @@ services:
     command:
       - start-dev
       - --http-port=8080
+      - --import-realm
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres-keycloak:5432/${POSTGRES_KEYCLOAK_DB:-keycloak}
@@ -134,12 +135,16 @@ services:
 
       KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
 
+      RECONCILIATION_OIDC_CLIENT_SECRET: ${RECONCILIATION_OIDC_CLIENT_SECRET:?RECONCILIATION_OIDC_CLIENT_SECRET must be set}
+      TRANSFER_SERVICE_OIDC_CLIENT_SECRET: ${TRANSFER_SERVICE_OIDC_CLIENT_SECRET:?TRANSFER_SERVICE_OIDC_CLIENT_SECRET must be set}
+
     ports:
       - "${KEYCLOAK_HOST_BIND:-127.0.0.1}:${KEYCLOAK_HTTP_PORT:-8180}:8080"
 
     volumes:
       - ./infra/keycloak/themes:/opt/keycloak/themes:ro
       - ./infra/keycloak/password-blacklists:/opt/keycloak/data/password-blacklists:ro
+      - ./infra/keycloak/realm-export.json:/opt/keycloak/data/import/money-transfer-realm.json:ro
 
     healthcheck:
       test:

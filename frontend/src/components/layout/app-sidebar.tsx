@@ -98,10 +98,10 @@ const navigationGroups: NavigationGroup[] = [
     ],
   },
   {
-    label: "YÖNETİM",
+    label: "PLATFORM",
     items: [
       {
-        title: "Yönetim Paneli",
+        title: "Platform Genel Bakış",
         url: "/",
         icon: ShieldCheck,
         allowedRoles: ["ADMIN"],
