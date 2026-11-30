@@ -36,8 +36,10 @@ import com.fintech.transfer.domain.port.in.InitiateTransferUseCase;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class TransferEventHandlingIntegrationTest {
 
+        @SuppressWarnings("unused")
         private static final String TRIGGER_NAME = "trg_reject_credit_requested_test";
 
+        @SuppressWarnings("unused")
         private static final String FUNCTION_NAME = "reject_credit_requested_outbox_test";
 
         @SuppressWarnings("resource")

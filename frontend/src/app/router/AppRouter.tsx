@@ -11,6 +11,7 @@ import { OverviewPage } from "@/features/dashboard/pages/overview-page"
 import { FeaturePlaceholderPage } from "@/app/FeaturePlaceholderPage"
 import { NewTransferPage } from "@/features/transfers/pages/new-transfer-page"
 import { TransferHistoryPage } from "@/features/transfers/pages/transfer-history-page"
+import { TransferTracePage } from "@/features/transfers/pages/transfer-trace-page"
 import { ReconciliationCenterPage } from "@/features/reconciliation/pages/reconciliation-center-page"
 import { AnomalyMonitoringPage } from "@/features/reconciliation/pages/anomaly-monitoring-page"
 import { ReconciliationReportsPage } from "@/features/reconciliation/pages/reconciliation-reports-page"
@@ -76,6 +77,11 @@ export function AppRouter() {
           <Route
             path="operations/anomalies"
             element={<AnomalyMonitoringPage />}
+          />
+
+          <Route
+            path="operations/transfers/trace"
+            element={<TransferTracePage />}
           />
         </Route>
 

@@ -5,6 +5,7 @@ import {
   Database,
   GitBranch,
   Network,
+  Search,
   ShieldAlert,
   Workflow,
   type LucideIcon,
@@ -162,7 +163,7 @@ export function AdminOverviewPage() {
           </p>
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-3">
+        <div className="grid gap-4 xl:grid-cols-2 2xl:grid-cols-4">
           <AdminAccessCard
             title="Mutabakat Merkezi"
             description="Transfer kayıtlarını ve banka ledger hareketlerini karşılaştırın. Belirli bir iş günü için mutabakat çalışması başlatın ve sonuçlarını inceleyin."
@@ -185,6 +186,14 @@ export function AdminOverviewPage() {
             icon={ClipboardList}
             href="/operations/reports"
             actionLabel="Raporları Görüntüle"
+          />
+
+          <AdminAccessCard
+            title="Transfer İzleme"
+            description="Transfer ID üzerinden dağıtık işlem yaşam döngüsünü, Saga adımlarını ve Outbox event kayıtlarını inceleyin."
+            icon={Search}
+            href="/operations/transfers/trace"
+            actionLabel="Transferi İncele"
           />
         </div>
       </section>

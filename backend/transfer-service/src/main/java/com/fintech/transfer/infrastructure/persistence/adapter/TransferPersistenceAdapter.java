@@ -1,7 +1,6 @@
 package com.fintech.transfer.infrastructure.persistence.adapter;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,7 +15,6 @@ import com.fintech.transfer.domain.model.TransferPage;
 import com.fintech.transfer.domain.port.out.TransferRepository;
 import com.fintech.transfer.infrastructure.persistence.entity.TransferJpaEntity;
 import com.fintech.transfer.infrastructure.persistence.mapper.TransferPersistenceMapper;
-import com.fintech.transfer.infrastructure.persistence.projection.TransferDailySummaryProjection;
 import com.fintech.transfer.infrastructure.persistence.repository.TransferJpaRepository;
 
 @Repository
@@ -91,10 +89,9 @@ public class TransferPersistenceAdapter implements TransferRepository {
                         int page,
                         int size) {
 
-                Page<TransferJpaEntity> transferPage =
-                                repository.findByOwnerSubjectOrderByCreatedAtDescIdDesc(
-                                                ownerSubject,
-                                                PageRequest.of(page, size));
+                Page<TransferJpaEntity> transferPage = repository.findByOwnerSubjectOrderByCreatedAtDescIdDesc(
+                                ownerSubject,
+                                PageRequest.of(page, size));
 
                 return new TransferPage(
                                 transferPage.getContent()
@@ -117,13 +114,13 @@ public class TransferPersistenceAdapter implements TransferRepository {
                                 ownerSubject,
                                 fromInclusive,
                                 toExclusive)
-                        .stream()
-                        .map(item -> new TransferDailySummary(
-                                        item.getTransferDate(),
-                                        item.getTotalTransfers(),
-                                        item.getCompletedTransfers(),
-                                        item.getUnsuccessfulTransfers(),
-                                        item.getInProgressTransfers()))
-                        .toList();
+                                .stream()
+                                .map(item -> new TransferDailySummary(
+                                                item.getTransferDate(),
+                                                item.getTotalTransfers(),
+                                                item.getCompletedTransfers(),
+                                                item.getUnsuccessfulTransfers(),
+                                                item.getInProgressTransfers()))
+                                .toList();
         }
 }

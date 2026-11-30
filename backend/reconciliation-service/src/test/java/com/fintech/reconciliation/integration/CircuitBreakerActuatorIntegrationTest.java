@@ -47,6 +47,7 @@ class CircuitBreakerActuatorIntegrationTest {
         @Autowired
         private CircuitBreakerRegistry circuitBreakerRegistry;
 
+        @SuppressWarnings("unused")
         @Autowired
         private JdbcTemplate jdbcTemplate;
 

@@ -97,6 +97,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/transfers/{transferId}/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get read-only transfer Saga trace
+         * @description Returns the transfer lifecycle timestamps,
+         *     current Saga state and Transfer Service Outbox
+         *     event metadata. Does not expose event payloads.
+         */
+        get: operations["getTrace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -224,6 +246,54 @@ export interface components {
             accountNumber?: string;
             currency?: string;
             status?: string;
+        };
+        LifecycleEvent: {
+            eventCode?: string;
+            title?: string;
+            description?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+        };
+        OutboxEvent: {
+            /** Format: uuid */
+            eventId?: string;
+            eventType?: string;
+            status?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            publishedAt?: string;
+        };
+        SagaSummary: {
+            /** @enum {string} */
+            currentStep?: "DEBIT" | "CREDIT" | "COMPENSATION" | "FINISHED";
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        TransferSummary: {
+            /** Format: uuid */
+            transferId?: string;
+            /** Format: uuid */
+            correlationId?: string;
+            /** @enum {string} */
+            sourceBank?: "BANK_A" | "BANK_B";
+            /** @enum {string} */
+            destinationBank?: "BANK_A" | "BANK_B";
+            amount?: number;
+            currency?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "DEBIT_REQUESTED" | "DEBIT_COMPLETED" | "DEBIT_FAILED" | "CREDIT_REQUESTED" | "CREDIT_FAILED" | "COMPLETED" | "COMPENSATING" | "COMPENSATED";
+            failureReason?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        TransferTraceResponse: {
+            transfer?: components["schemas"]["TransferSummary"];
+            saga?: components["schemas"]["SagaSummary"];
+            lifecycleEvents?: components["schemas"]["LifecycleEvent"][];
+            outboxEvents?: components["schemas"]["OutboxEvent"][];
         };
     };
     responses: never;
@@ -548,6 +618,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RecipientLookupResponse"];
+                };
+            };
+        };
+    };
+    getTrace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transferId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransferTraceResponse"];
                 };
             };
         };
