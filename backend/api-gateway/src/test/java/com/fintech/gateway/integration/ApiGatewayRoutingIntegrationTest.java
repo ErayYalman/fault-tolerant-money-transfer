@@ -472,14 +472,13 @@ class ApiGatewayRoutingIntegrationTest {
         }
 
         @Test
-        void shouldRejectNonGetAccountRoute()
-                        throws Exception {
+        void shouldRejectUnsupportedAccountRouteMethod() throws Exception {
 
                 HttpRequest request = HttpRequest.newBuilder()
                                 .uri(URI.create(gatewayBaseUrl() + "/api/v1/accounts"))
                                 .header("Authorization", "Bearer customer-test-token")
                                 .timeout(Duration.ofSeconds(5))
-                                .POST(HttpRequest.BodyPublishers.noBody())
+                                .DELETE()
                                 .build();
 
                 HttpResponse<String> response = httpClient.send(
@@ -903,14 +902,14 @@ class ApiGatewayRoutingIntegrationTest {
                         throws Exception {
 
                 String requestBody = """
-                        {
-                          "amount": 150.00,
-                          "currency": "TRY",
-                          "fromAccountId": "11111111-1111-1111-1111-111111111111",
-                          "toAccountId": "22222222-2222-2222-2222-222222222222",
-                          "idempotencyKey": "gateway-bank-b-internal-transfer"
-                        }
-                        """;
+                                {
+                                  "amount": 150.00,
+                                  "currency": "TRY",
+                                  "fromAccountId": "11111111-1111-1111-1111-111111111111",
+                                  "toAccountId": "22222222-2222-2222-2222-222222222222",
+                                  "idempotencyKey": "gateway-bank-b-internal-transfer"
+                                }
+                                """;
 
                 HttpRequest request = HttpRequest.newBuilder()
                                 .uri(URI.create(
@@ -966,11 +965,11 @@ class ApiGatewayRoutingIntegrationTest {
                         throws Exception {
 
                 String requestBody = """
-                        {
-                          "currency": "TRY",
-                          "idempotencyKey": "gateway-bank-b-account-opening"
-                        }
-                        """;
+                                {
+                                  "currency": "TRY",
+                                  "idempotencyKey": "gateway-bank-b-account-opening"
+                                }
+                                """;
 
                 HttpRequest request = HttpRequest.newBuilder()
                                 .uri(URI.create(

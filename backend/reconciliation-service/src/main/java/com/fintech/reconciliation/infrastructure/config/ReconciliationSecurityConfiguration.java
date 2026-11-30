@@ -92,7 +92,8 @@ public class ReconciliationSecurityConfiguration {
                                                         // Health probes remain publicly accessible.
                                                         .requestMatchers(
                                                                         "/actuator/health",
-                                                                        "/actuator/health/**")
+                                                                        "/actuator/health/**",
+                                                                        "/actuator/prometheus")
                                                         .permitAll();
 
                                         if (openApiPublic) {

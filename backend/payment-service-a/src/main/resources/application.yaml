@@ -59,12 +59,16 @@ server:
   port: ${PAYMENT_A_SERVER_PORT:8081}
 
 management:
+  server:
+    port: 9000
+
   endpoints:
     web:
       exposure:
         include:
           - health
           - info
+          - prometheus
 
   endpoint:
     health:

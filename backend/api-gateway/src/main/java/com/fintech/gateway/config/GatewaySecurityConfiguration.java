@@ -104,7 +104,8 @@ public class GatewaySecurityConfiguration {
 
                                                 .pathMatchers(
                                                                 "/actuator/health",
-                                                                "/actuator/health/**")
+                                                                "/actuator/health/**",
+                                                                "/actuator/prometheus")
                                                 .permitAll()
 
                                                 .pathMatchers(
@@ -178,3 +179,4 @@ public class GatewaySecurityConfiguration {
                                 .build();
         }
 }
+

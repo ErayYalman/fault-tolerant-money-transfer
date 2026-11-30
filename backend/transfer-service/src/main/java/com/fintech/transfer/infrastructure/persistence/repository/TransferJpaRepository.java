@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.fintech.transfer.domain.model.TransferStatus;
 import com.fintech.transfer.infrastructure.persistence.entity.TransferJpaEntity;
 import com.fintech.transfer.infrastructure.persistence.projection.TransferDailySummaryProjection;
 
@@ -110,4 +111,16 @@ public interface TransferJpaRepository
             @Param("ownerSubject") String ownerSubject,
             @Param("fromInclusive") Instant fromInclusive,
             @Param("toExclusive") Instant toExclusive);
+
+    long countByStatus(TransferStatus status);
+
+    @Query(value = """
+            SELECT AVG(EXTRACT(EPOCH FROM (completed_at - started_at)))
+            FROM transfers
+            WHERE status = :status
+              AND started_at IS NOT NULL
+              AND completed_at IS NOT NULL
+            """, nativeQuery = true)
+    Double findAverageDurationSecondsByStatus(
+            @Param("status") String status);
 }

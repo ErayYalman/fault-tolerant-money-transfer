@@ -3,6 +3,8 @@ package com.fintech.transfer.integration.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -10,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -56,6 +59,9 @@ class TransferPersistenceAdapterIntegrationTest {
 
         @Autowired
         private TransferJpaRepository jpaRepository;
+
+        @Autowired
+        private JdbcTemplate jdbcTemplate;
 
         @BeforeEach
         void cleanDatabase() {
@@ -149,4 +155,51 @@ class TransferPersistenceAdapterIntegrationTest {
                                 .extracting(Transfer::getId)
                                 .isEqualTo(transfer.getId());
         }
+
+        @Test
+        void shouldCalculateAverageDurationForCompletedTransfers() {
+                Transfer transfer = Transfer.create(
+                                UUID.randomUUID(),
+                                UUID.randomUUID(),
+                                "metrics-integration-test-key",
+                                "metrics-test-user",
+                                BankCode.BANK_A,
+                                BankCode.BANK_B,
+                                UUID.randomUUID(),
+                                UUID.randomUUID(),
+                                new Money(
+                                                new BigDecimal("250.00"),
+                                                "TRY"),
+                                "b".repeat(64),
+                                Instant.parse("2026-11-30T10:00:00Z"));
+
+                persistenceAdapter.save(transfer);
+
+                Instant startedAt =
+                                Instant.parse("2026-11-30T10:00:00Z");
+
+                Instant completedAt =
+                                Instant.parse("2026-11-30T10:00:05Z");
+
+                jdbcTemplate.update(
+                                """
+                                UPDATE transfers
+                                SET status = ?,
+                                    started_at = ?,
+                                    completed_at = ?
+                                WHERE id = ?
+                                """,
+                                TransferStatus.COMPLETED.name(),
+                                Timestamp.from(startedAt),
+                                Timestamp.from(completedAt),
+                                transfer.getId());
+
+                assertThat(jpaRepository.countByStatus(TransferStatus.COMPLETED))
+                                .isEqualTo(1);
+
+                assertThat(
+                                jpaRepository.findAverageDurationSecondsByStatus("COMPLETED"))
+                                .isEqualTo(5.0);
+        }
 }
+

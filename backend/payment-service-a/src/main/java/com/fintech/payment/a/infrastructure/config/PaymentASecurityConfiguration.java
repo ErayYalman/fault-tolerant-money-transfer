@@ -140,7 +140,8 @@ public class PaymentASecurityConfiguration {
                     authorize
                             .requestMatchers(
                                     "/actuator/health",
-                                    "/actuator/health/**")
+                                    "/actuator/health/**",
+                                    "/actuator/prometheus")
                             .permitAll()
 
                             .requestMatchers(

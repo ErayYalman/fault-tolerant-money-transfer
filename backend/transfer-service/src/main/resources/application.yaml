@@ -78,12 +78,16 @@ server:
   port: ${SERVER_PORT:8080}
 
 management:
+  server:
+    port: 9000
+
   endpoints:
     web:
       exposure:
         include:
           - health
           - info
+          - prometheus
 
   endpoint:
     health:

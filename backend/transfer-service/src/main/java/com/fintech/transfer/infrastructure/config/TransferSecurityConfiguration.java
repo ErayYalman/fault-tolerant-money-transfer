@@ -110,7 +110,8 @@ public class TransferSecurityConfiguration {
                                         authorize
                                                         .requestMatchers(
                                                                         "/actuator/health",
-                                                                        "/actuator/health/**")
+                                                                        "/actuator/health/**",
+                                                                        "/actuator/prometheus")
                                                         .permitAll()
 
                                                         .requestMatchers(

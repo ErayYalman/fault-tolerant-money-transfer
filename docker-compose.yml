@@ -232,6 +232,74 @@ services:
     networks:
       - fintech-network
 
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.11.0
+    container_name: kafka-exporter
+    restart: unless-stopped
+
+    command:
+      - --kafka.server=kafka:19092
+      - --kafka.version=4.3.1
+      - --group.filter=^(transfer-service|payment-service-a|payment-service-b|payment-service-b-debit|payment-service-b-debit-compensation)$
+      - --topic.exclude=^__.*
+
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+    networks:
+      - fintech-network
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: prometheus
+    restart: unless-stopped
+
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+
+    ports:
+      - "127.0.0.1:9090:9090"
+
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+    networks:
+      - fintech-network
+
+  
+  grafana:
+    image: grafana/grafana:13.3.2
+    container_name: grafana
+    restart: unless-stopped
+
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SERVER_ROOT_URL: http://localhost:3000
+
+    ports:
+      - "127.0.0.1:3000:3000"
+
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/etc/grafana/dashboards:ro
+
+    depends_on:
+      prometheus:
+        condition: service_started
+
+    networks:
+      - fintech-network
+
+
   redis-rate-limiter:
     image: redis:8.10.3-alpine
     container_name: redis-rate-limiter
@@ -256,6 +324,17 @@ services:
       timeout: 3s
       retries: 5
       start_period: 5s
+
+    networks:
+      - fintech-network
+
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.99.0
+    container_name: redis-exporter
+    restart: unless-stopped
+
+    environment:
+      REDIS_ADDR: redis://redis-rate-limiter:6379
 
     networks:
       - fintech-network
@@ -540,3 +619,5 @@ volumes:
   postgres_reconciliation_data:
   kafka_data:
   postgres_keycloak_data:
+  prometheus_data:
+  grafana_data:

@@ -1,6 +1,7 @@
 package com.fintech.transfer.infrastructure.persistence.repository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.domain.Pageable;
@@ -14,4 +15,9 @@ public interface OutboxJpaRepository extends JpaRepository<OutboxJpaEntity, UUID
     List<OutboxJpaEntity> findByStatusOrderByCreatedAtAscIdAsc(
             OutboxStatus status,
             Pageable pageable);
+
+    long countByStatus(OutboxStatus status);
+
+    Optional<OutboxJpaEntity> findFirstByStatusOrderByCreatedAtAscIdAsc(
+            OutboxStatus status);
 }

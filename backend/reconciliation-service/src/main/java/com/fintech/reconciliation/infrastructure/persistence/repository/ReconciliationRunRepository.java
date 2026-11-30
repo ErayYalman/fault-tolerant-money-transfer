@@ -51,4 +51,40 @@ public interface ReconciliationRunRepository
     List<ReconciliationRunEntity> findLatestCompletedRuns(
             @Param("fromDate") LocalDate fromDate,
             @Param("toDate") LocalDate toDate);
+
+    long countByStatus(String status);
+
+    long countByRunType(String runType);
+
+    @Query(value = """
+            SELECT AVG(
+                EXTRACT(EPOCH FROM (finished_at - started_at))
+            )
+            FROM reconciliation_runs
+            WHERE status = :status
+              AND finished_at IS NOT NULL
+            """, nativeQuery = true)
+    Double findAverageDurationSecondsByStatus(
+            @Param("status") String status);
+
+    @Query("""
+            SELECT COALESCE(SUM(run.transfersChecked), 0)
+            FROM ReconciliationRunEntity run
+            WHERE run.status = 'COMPLETED'
+            """)
+    long sumTransfersCheckedForCompletedRuns();
+
+    @Query("""
+            SELECT COALESCE(SUM(run.discrepanciesFound), 0)
+            FROM ReconciliationRunEntity run
+            WHERE run.status = 'COMPLETED'
+            """)
+    long sumDiscrepanciesForCompletedRuns();
+
+    @Query("""
+            SELECT COALESCE(SUM(run.anomaliesFound), 0)
+            FROM ReconciliationRunEntity run
+            WHERE run.status = 'COMPLETED'
+            """)
+    long sumAnomaliesForCompletedRuns();
 }
