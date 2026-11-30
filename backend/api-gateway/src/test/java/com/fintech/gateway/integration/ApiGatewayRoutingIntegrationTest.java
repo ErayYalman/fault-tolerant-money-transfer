@@ -92,6 +92,10 @@ class ApiGatewayRoutingIntegrationTest {
                                 "GATEWAY_RESPONSE_TIMEOUT",
                                 () -> "2000ms");
 
+                registry.add(
+                                "app.observability.prometheus.base-url",
+                                () -> "http://127.0.0.1:" + UPSTREAM.getAddress().getPort());
+
                 registry.add("REDIS_HOST", REDIS::getHost);
                 registry.add(
                                 "REDIS_SERVER_PORT",
@@ -684,6 +688,127 @@ class ApiGatewayRoutingIntegrationTest {
 
                 assertThat(LAST_PATH.get())
                                 .isEqualTo("/api/v1/accounts?page=0&size=20");
+        }
+
+        @Test
+        void shouldRejectOperationsFromPlatformObservability()
+                        throws Exception {
+
+                HttpResponse<String> response = sendGet(
+                                "/api/v1/platform/observability",
+                                "operations-test-token");
+
+                assertThat(response.statusCode()).isEqualTo(403);
+                assertThat(REQUEST_COUNT.get()).isZero();
+        }
+
+        @Test
+        void shouldReturnObservabilitySnapshotForAdmin()
+                        throws Exception {
+
+                UPSTREAM_STATUS.set(200);
+
+                UPSTREAM_RESPONSE_BODY.set("""
+                        {
+                          "status": "success",
+                          "data": {
+                            "resultType": "vector",
+                            "result": [
+                              {
+                                "metric": {
+                                  "job": "transfer-service",
+                                  "service": "transfer-service",
+                                  "status": "COMPLETED",
+                                  "consumergroup": "payment-service-a",
+                                  "topic": "transfer.events"
+                                },
+                                "value": [1796064000.0, "1"]
+                              }
+                            ]
+                          }
+                        }
+                        """);
+
+                HttpResponse<String> response = sendGet(
+                                "/api/v1/platform/observability",
+                                "admin-test-token");
+
+                assertThat(response.statusCode()).isEqualTo(200);
+
+                assertThat(response.body())
+                                .contains("\"sourceStatus\":\"AVAILABLE\"")
+                                .contains("\"serviceHealth\"")
+                                .contains("\"outboxPendingMessages\"")
+                                .contains("\"kafkaConsumerGroupLag\"");
+
+                assertThat(REQUEST_COUNT.get()).isGreaterThan(0);
+        }
+
+        @Test
+        void shouldReturnUnavailableStatusWhenPrometheusIsDown()
+                        throws Exception {
+
+                UPSTREAM_STATUS.set(503);
+
+                HttpResponse<String> response = sendGet(
+                                "/api/v1/platform/observability",
+                                "admin-test-token");
+
+                assertThat(response.statusCode()).isEqualTo(200);
+
+                assertThat(response.body())
+                                .contains("\"sourceStatus\":\"UNAVAILABLE\"");
+        }
+
+        @Test
+        void shouldForwardTransferTraceForOperationsWithoutChangingPath()
+                        throws Exception {
+
+                UPSTREAM_STATUS.set(200);
+                UPSTREAM_RESPONSE_BODY.set("""
+                        {
+                          "transfer": {
+                            "status": "DEBIT_REQUESTED"
+                          },
+                          "saga": {
+                            "currentStep": "DEBIT"
+                          },
+                          "lifecycleEvents": [],
+                          "outboxEvents": []
+                        }
+                        """);
+
+                String path =
+                                "/api/v1/platform/transfers/"
+                                        + "11111111-1111-1111-1111-111111111111/trace";
+
+                HttpResponse<String> response = sendGet(
+                                path,
+                                "operations-test-token");
+
+                assertThat(response.statusCode()).isEqualTo(200);
+
+                assertThat(REQUEST_COUNT.get()).isEqualTo(1);
+                assertThat(LAST_METHOD.get()).isEqualTo("GET");
+                assertThat(LAST_PATH.get()).isEqualTo(path);
+
+                assertThat(LAST_AUTHORIZATION.get())
+                                .isEqualTo("Bearer operations-test-token");
+        }
+
+        @Test
+        void shouldRejectCustomerFromTransferTrace() throws Exception {
+
+                String path =
+                                "/api/v1/platform/transfers/"
+                                        + "11111111-1111-1111-1111-111111111111/trace";
+
+                HttpResponse<String> response = sendGet(
+                                path,
+                                "customer-test-token");
+
+                assertThat(response.statusCode()).isEqualTo(403);
+                assertThat(REQUEST_COUNT.get()).isZero();
         }
 
         private HttpResponse<String> sendGet(String path) throws Exception {

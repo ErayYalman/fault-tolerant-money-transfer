@@ -20,4 +20,8 @@ public interface OutboxJpaRepository extends JpaRepository<OutboxJpaEntity, UUID
 
     Optional<OutboxJpaEntity> findFirstByStatusOrderByCreatedAtAscIdAsc(
             OutboxStatus status);
+
+    List<OutboxJpaEntity> findByAggregateTypeAndAggregateIdOrderByCreatedAtAscIdAsc(
+            String aggregateType,
+            UUID aggregateId);
 }

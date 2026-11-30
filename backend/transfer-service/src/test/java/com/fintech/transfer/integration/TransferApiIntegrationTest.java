@@ -1242,6 +1242,100 @@ class TransferApiIntegrationTest {
                                 .isEqualTo(HttpStatus.FORBIDDEN);
         }
 
+        @Test
+        void shouldReturnTransferTraceForOperationsWithoutSensitiveFields()
+                        throws Exception {
+
+                String idempotencyKey = "trace-" + UUID.randomUUID();
+
+                String request = """
+                        {
+                          "amount": 1500.00,
+                          "currency": "TRY",
+                          "sourceBank": "BANK_A",
+                          "destinationBank": "BANK_B",
+                          "fromAccountId": "11111111-1111-1111-1111-111111111111",
+                          "toAccountNumber": "BANK-B-RECIPIENT-001",
+                          "idempotencyKey": "%s"
+                        }
+                        """.formatted(idempotencyKey);
+
+                ResponseEntity<String> created = postTransfer(request);
+
+                assertThat(created.getStatusCode())
+                                .isEqualTo(HttpStatus.CREATED);
+
+                JsonNode createdBody = objectMapper.readTree(created.getBody());
+
+                UUID transferId = UUID.fromString(
+                                createdBody.path("transferId").asText());
+
+                ResponseEntity<String> trace = getTransferTrace(
+                                "operations-test-token",
+                                transferId);
+
+                assertThat(trace.getStatusCode())
+                                .isEqualTo(HttpStatus.OK);
+
+                JsonNode body = objectMapper.readTree(trace.getBody());
+
+                assertThat(body.path("transfer").path("transferId").asText())
+                                .isEqualTo(transferId.toString());
+
+                assertThat(body.path("transfer").path("status").asText())
+                                .isEqualTo("DEBIT_REQUESTED");
+
+                assertThat(body.path("saga").path("currentStep").asText())
+                                .isEqualTo("DEBIT");
+
+                assertThat(body.path("lifecycleEvents").isArray())
+                                .isTrue();
+
+                assertThat(body.path("lifecycleEvents").toString())
+                                .contains("TRANSFER_STARTED")
+                                .contains("DEBIT_REQUESTED");
+
+                assertThat(body.path("outboxEvents").isArray())
+                                .isTrue();
+
+                assertThat(body.path("outboxEvents").size())
+                                .isGreaterThanOrEqualTo(1);
+
+                assertThat(trace.getBody())
+                                .doesNotContain("ownerSubject")
+                                .doesNotContain("idempotencyKey")
+                                .doesNotContain("fromAccountId")
+                                .doesNotContain("toAccountId")
+                                .doesNotContain("\"payload\"");
+        }
+
+        @Test
+        void shouldRejectCustomerFromTransferTrace() throws Exception {
+
+                ResponseEntity<String> created = postTransfer("""
+                        {
+                          "amount": 100.00,
+                          "currency": "TRY",
+                          "sourceBank": "BANK_A",
+                          "destinationBank": "BANK_B",
+                          "fromAccountId": "11111111-1111-1111-1111-111111111111",
+                          "toAccountNumber": "BANK-B-RECIPIENT-001",
+                          "idempotencyKey": "trace-security-test"
+                        }
+                        """);
+
+                UUID transferId = UUID.fromString(
+                                objectMapper.readTree(created.getBody())
+                                                .path("transferId").asText());
+
+                ResponseEntity<String> response = getTransferTrace(
+                                "customer-test-token",
+                                transferId);
+
+                assertThat(response.getStatusCode())
+                                .isEqualTo(HttpStatus.FORBIDDEN);
+        }
+
         private ResponseEntity<String> getDashboardSummary(
                         String token,
                         LocalDate fromDate,
@@ -1255,6 +1349,23 @@ class TransferApiIntegrationTest {
                                                 + "/api/v1/transfers/dashboard/summary"
                                                 + "?fromDate=" + fromDate
                                                 + "&toDate=" + toDate,
+                                HttpMethod.GET,
+                                new HttpEntity<>(headers),
+                                String.class);
+        }
+
+        private ResponseEntity<String> getTransferTrace(
+                        String token,
+                        UUID transferId) {
+
+                HttpHeaders headers = new HttpHeaders();
+                headers.setBearerAuth(token);
+
+                return restTemplate.exchange(
+                                "http://localhost:" + port
+                                                + "/api/v1/platform/transfers/"
+                                                + transferId
+                                                + "/trace",
                                 HttpMethod.GET,
                                 new HttpEntity<>(headers),
                                 String.class);

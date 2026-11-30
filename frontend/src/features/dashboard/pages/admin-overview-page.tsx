@@ -20,6 +20,8 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 
+import { PlatformObservabilitySection } from "@/features/dashboard/components/platform-observability-section"
+
 interface AdminAccessCardProps {
   title: string
   description: string
@@ -138,15 +140,16 @@ export function AdminOverviewPage() {
 
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
               Yönetici hesabı mutabakat, raporlama ve anomali
-              inceleme ekranlarına erişebilir. Buna ek olarak
-              bu çalışma alanı platform mimarisinin genel görünümünü
-              sunar. Canlı altyapı metrikleri ve dayanıklılık
-              senaryoları, ilgili gözlem API'leri hazır olduğunda
-              ayrı bir ekranda gösterilecektir.
+              inceleme ekranlarına erişebilir. Platform Gözlem ve
+              Dayanıklılık Merkezi üzerinden servis sağlığını, Saga
+              durumlarını, Outbox mesajlarını, Kafka tüketici
+              gecikmelerini ve Redis durumunu takip edebilir.
             </p>
           </div>
         </CardContent>
       </Card>
+
+      <PlatformObservabilitySection />
 
       <section className="space-y-3">
         <div>

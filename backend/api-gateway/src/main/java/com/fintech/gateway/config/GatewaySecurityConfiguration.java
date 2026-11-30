@@ -158,6 +158,16 @@ public class GatewaySecurityConfiguration {
                                                 .hasRole("CUSTOMER")
 
                                                 .pathMatchers(
+                                                                HttpMethod.GET,
+                                                                "/api/v1/platform/observability")
+                                                .hasRole("ADMIN")
+
+                                                .pathMatchers(
+                                                                HttpMethod.GET,
+                                                                "/api/v1/platform/transfers/*/trace")
+                                                .hasAnyRole("OPERATIONS", "ADMIN")
+
+                                                .pathMatchers(
                                                                 HttpMethod.POST,
                                                                 "/api/v1/reconciliation",
                                                                 "/api/v1/reconciliation/**")

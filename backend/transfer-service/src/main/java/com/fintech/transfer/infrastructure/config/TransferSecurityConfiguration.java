@@ -120,6 +120,11 @@ public class TransferSecurityConfiguration {
                                                         .hasAuthority("ROLE_reconciliation-read")
 
                                                         .requestMatchers(
+                                                                        HttpMethod.GET,
+                                                                        "/api/v1/platform/transfers/*/trace")
+                                                        .hasAnyRole("OPERATIONS", "ADMIN")
+
+                                                        .requestMatchers(
                                                                         HttpMethod.POST,
                                                                         "/api/v1/transfers")
                                                         .hasRole("CUSTOMER")
@@ -161,3 +166,4 @@ public class TransferSecurityConfiguration {
                                 .build();
         }
 }
+

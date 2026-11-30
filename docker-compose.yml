@@ -335,6 +335,7 @@ services:
 
     environment:
       REDIS_ADDR: redis://redis-rate-limiter:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_password}
 
     networks:
       - fintech-network
@@ -587,6 +588,9 @@ services:
       # HTTP client
       GATEWAY_CONNECT_TIMEOUT_MS: ${GATEWAY_CONNECT_TIMEOUT_MS:-2000}
       GATEWAY_RESPONSE_TIMEOUT: ${GATEWAY_RESPONSE_TIMEOUT:-5s}
+
+      # Observability - Prometheus
+      PROMETHEUS_BASE_URL: http://prometheus:9090
 
     ports:
       - "${API_GATEWAY_HOST_BIND:-127.0.0.1}:${API_GATEWAY_HOST_PORT:-8084}:8084"

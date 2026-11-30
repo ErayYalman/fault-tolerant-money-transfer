@@ -12,15 +12,19 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fintech.transfer.application.messaging.OutboundMessage;
 import com.fintech.transfer.application.messaging.PendingOutboxMessage;
+import com.fintech.transfer.application.messaging.TransferOutboxTraceEntry;
 import com.fintech.transfer.application.port.out.DomainEventPublisher;
 import com.fintech.transfer.application.port.out.OutboxRelayStore;
+import com.fintech.transfer.application.port.out.TransferOutboxTraceStore;
 import com.fintech.transfer.infrastructure.persistence.entity.OutboxJpaEntity;
 import com.fintech.transfer.infrastructure.persistence.entity.OutboxStatus;
 import com.fintech.transfer.infrastructure.persistence.repository.OutboxJpaRepository;
 
 @Repository
 public class OutboxPersistenceAdapter
-        implements DomainEventPublisher, OutboxRelayStore {
+        implements DomainEventPublisher,
+        OutboxRelayStore,
+        TransferOutboxTraceStore {
 
     private final OutboxJpaRepository repository;
     private final Clock clock;
@@ -85,5 +89,23 @@ public class OutboxPersistenceAdapter
         entity.setPublishedAt(publishedAt);
 
         repository.save(entity);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TransferOutboxTraceEntry> findTransferEvents(UUID transferId) {
+
+        return repository
+                .findByAggregateTypeAndAggregateIdOrderByCreatedAtAscIdAsc(
+                        "TRANSFER",
+                        transferId)
+                .stream()
+                .map(entity -> new TransferOutboxTraceEntry(
+                        entity.getId(),
+                        entity.getEventType(),
+                        entity.getStatus().name(),
+                        entity.getCreatedAt(),
+                        entity.getPublishedAt()))
+                .toList();
     }
 }
