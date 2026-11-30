@@ -458,6 +458,9 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       KAFKA_PAYMENT_B_CONSUMER_GROUP_ID: payment-service-b
 
+      # Bank B credit consumer - disable only for local demo
+      PAYMENT_B_CREDIT_CONSUMER_ENABLED: ${PAYMENT_B_CREDIT_CONSUMER_ENABLED:-true}
+
       # Keycloak - OIDC Resource Server
       # Internal address is used for OIDC discovery/JWKS.
       PAYMENT_B_KEYCLOAK_AUTH_SERVER_URL: http://keycloak:8080/realms/money-transfer
