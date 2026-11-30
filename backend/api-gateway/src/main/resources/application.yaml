@@ -66,6 +66,11 @@ spring:
                 - Path=/api/v1/platform/transfers/*/trace
                 - Method=GET
 
+            - id: platform-demo-faults
+              uri: ${GATEWAY_PAYMENT_B_SERVICE_BASE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/platform/demo/faults,/api/v1/platform/demo/faults/**
+
             - id: reconciliation-service
               uri: ${GATEWAY_RECONCILIATION_SERVICE_BASE_URL:http://localhost:8083}
               predicates:

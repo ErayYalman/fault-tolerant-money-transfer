@@ -35,18 +35,21 @@ public class CreditCommandHandlingService {
     private final LedgerEntryRepository ledgerEntryRepository;
     private final PaymentEventPublisher eventPublisher;
     private final Clock clock;
+    private final DemoCreditFailureSwitch demoCreditFailureSwitch;
 
     public CreditCommandHandlingService(
             ConsumedCommandInbox commandInbox,
             AccountRepository accountRepository,
             LedgerEntryRepository ledgerEntryRepository,
             PaymentEventPublisher eventPublisher,
-            Clock clock) {
+            Clock clock,
+            DemoCreditFailureSwitch demoCreditFailureSwitch) {
         this.commandInbox = commandInbox;
         this.accountRepository = accountRepository;
         this.ledgerEntryRepository = ledgerEntryRepository;
         this.eventPublisher = eventPublisher;
         this.clock = clock;
+        this.demoCreditFailureSwitch = demoCreditFailureSwitch;
     }
 
     @Transactional
@@ -66,6 +69,15 @@ public class CreditCommandHandlingService {
         }
 
         Instant now = Instant.now(clock);
+
+        if (demoCreditFailureSwitch.consumeCreditFailure()) {
+            publishFailure(
+                    command,
+                    "DEMO_FORCED_CREDIT_FAILURE",
+                    now);
+
+            return Result.BUSINESS_FAILURE;
+        }
 
         Account account = accountRepository.findById(command.accountId())
                 .orElse(null);

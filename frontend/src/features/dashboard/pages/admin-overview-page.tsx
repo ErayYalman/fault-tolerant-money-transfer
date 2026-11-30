@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/card"
 
 import { PlatformObservabilitySection } from "@/features/dashboard/components/platform-observability-section"
+import { DemoFaultControlSection } from "@/features/dashboard/components/demo-fault-control-section"
 
 interface AdminAccessCardProps {
   title: string
@@ -149,6 +150,8 @@ export function AdminOverviewPage() {
           </div>
         </CardContent>
       </Card>
+
+      <DemoFaultControlSection />
 
       <PlatformObservabilitySection />
 

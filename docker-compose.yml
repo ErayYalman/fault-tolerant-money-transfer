@@ -477,6 +477,9 @@ services:
       # Customer authorization
       PAYMENT_B_CUSTOMER_AUTHORIZED_PARTY: money-transfer-web
 
+      # Demo fault injection
+      APP_DEMO_FAULTS_ENABLED: ${APP_DEMO_FAULTS_ENABLED:-false}
+
     ports:
       - "${PAYMENT_B_HOST_BIND:-127.0.0.1}:${PAYMENT_B_HOST_PORT:-8082}:8082"
 
