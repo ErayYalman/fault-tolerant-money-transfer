@@ -36,3 +36,6 @@ storage/
 
 AGENTS.md
 seed-demo-accounts.ps1
+
+# Temporary Docker resource monitoring logs
+scripts/performance/results/docker-stats-*.csv

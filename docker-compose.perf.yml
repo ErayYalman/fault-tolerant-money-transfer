@@ -1,0 +1,16 @@
+services:
+  payment-service-a:
+    cpus: 1.0
+    mem_limit: 768m
+
+  payment-service-b:
+    cpus: 1.0
+    mem_limit: 768m
+
+  postgres-payment-a:
+    cpus: 0.75
+    mem_limit: 512m
+
+  postgres-payment-b:
+    cpus: 0.75
+    mem_limit: 512m

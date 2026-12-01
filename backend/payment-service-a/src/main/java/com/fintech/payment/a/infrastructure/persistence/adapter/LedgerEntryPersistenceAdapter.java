@@ -58,8 +58,9 @@ public class LedgerEntryPersistenceAdapter implements LedgerEntryRepository {
                         fromInclusive,
                         toExclusive,
                         PageRequest.of(page, size))
+                .stream()
                 .map(mapper::toDomain)
-                .getContent();
+                .toList();
     }
 
     @Override

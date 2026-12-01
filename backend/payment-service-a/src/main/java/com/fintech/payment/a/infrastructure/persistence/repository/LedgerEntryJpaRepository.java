@@ -1,6 +1,7 @@
 package com.fintech.payment.a.infrastructure.persistence.repository;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,7 +18,7 @@ public interface LedgerEntryJpaRepository extends JpaRepository<LedgerEntryJpaEn
                         UUID correlationId,
                         LedgerEntryType entryType);
 
-        Page<LedgerEntryJpaEntity> findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(
+        List<LedgerEntryJpaEntity> findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(
                         Instant fromInclusive,
                         Instant toExclusive,
                         Pageable pageable);
