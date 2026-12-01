@@ -30,6 +30,8 @@ import {
   useRunManualReconciliation,
 } from "@/features/reconciliation/hooks/useReconciliation"
 
+import { ReconciliationPipeline } from "@/features/reconciliation/components/reconciliation-pipeline"
+
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -573,6 +575,8 @@ function ReconciliationResults({
           icon={Activity}
         />
       </section>
+
+      <ReconciliationPipeline run={run} />
 
       <Card className="border-border/70 shadow-sm">
         <CardHeader className="border-b border-border/70 bg-muted/20">

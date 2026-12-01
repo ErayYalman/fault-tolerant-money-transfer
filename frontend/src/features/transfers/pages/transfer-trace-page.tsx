@@ -27,6 +27,8 @@ import {
 
 import { useTransferTrace } from "@/features/transfers/hooks/useTransferTrace"
 
+import { SagaFlowDiagram } from "@/features/transfers/components/saga-flow-diagram"
+
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -678,6 +680,8 @@ export function TransferTracePage() {
           )}
 
           <TransferSummary trace={traceQuery.data} />
+
+          <SagaFlowDiagram trace={traceQuery.data} />
 
           <div className="grid gap-4 xl:grid-cols-2">
             <LifecycleTimeline
