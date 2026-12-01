@@ -33,6 +33,7 @@ interface NavigationItem {
   url: string
   icon: LucideIcon
   allowedRoles?: AppRole[]
+  exact?: boolean
 }
 
 interface NavigationGroup {
@@ -49,12 +50,14 @@ const navigationGroups: NavigationGroup[] = [
         url: "/",
         icon: LayoutDashboard,
         allowedRoles: ["CUSTOMER", "OPERATIONS"],
+        exact: true,
       },
       {
         title: "Hesaplarım",
         url: "/accounts",
         icon: WalletCards,
         allowedRoles: ["CUSTOMER"],
+        exact: true,
       },
       {
         title: "Hesaplar Arası Transfer",
@@ -73,6 +76,7 @@ const navigationGroups: NavigationGroup[] = [
         url: "/transfers",
         icon: ClipboardList,
         allowedRoles: ["CUSTOMER"],
+        exact: true,
       },
     ],
   },
@@ -113,6 +117,7 @@ const navigationGroups: NavigationGroup[] = [
         url: "/",
         icon: ShieldCheck,
         allowedRoles: ["ADMIN"],
+        exact: true,
       },
       {
         title: "Demo Merkezi",
@@ -124,12 +129,12 @@ const navigationGroups: NavigationGroup[] = [
   },
 ]
 
-function isItemActive(pathname: string, href: string) {
-  if (href === "/") {
-    return pathname === "/"
+function isItemActive(pathname: string, item: NavigationItem) {
+  if (item.exact || item.url === "/") {
+    return pathname === item.url
   }
 
-  return pathname === href || pathname.startsWith(`${href}/`)
+  return pathname === item.url || pathname.startsWith(`${item.url}/`)
 }
 
 export function AppSidebar() {
@@ -175,7 +180,7 @@ export function AppSidebar() {
               <SidebarGroupContent>
                 <SidebarMenu>
                   {visibleItems.map((item) => {
-                    const active = isItemActive(pathname, item.url)
+                    const active = isItemActive(pathname, item)
                     const Icon = item.icon
 
                     return (
@@ -184,7 +189,7 @@ export function AppSidebar() {
                           render={
                             <NavLink
                               to={item.url}
-                              end={item.url === "/"}
+                              end={item.exact ?? item.url === "/"}
                             />
                           }
                           isActive={active}
