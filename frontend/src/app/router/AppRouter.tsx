@@ -16,6 +16,7 @@ import { ReconciliationCenterPage } from "@/features/reconciliation/pages/reconc
 import { AnomalyMonitoringPage } from "@/features/reconciliation/pages/anomaly-monitoring-page"
 import { ReconciliationReportsPage } from "@/features/reconciliation/pages/reconciliation-reports-page"
 import { InternalTransferPage } from "@/features/accounts/pages/internal-transfer-page"
+import { DemoCenterPage } from "@/features/dashboard/pages/demo-center-page"
 
 export function AppRouter() {
   const { isAuthenticated } = useAuth()
@@ -82,6 +83,14 @@ export function AppRouter() {
           <Route
             path="operations/transfers/trace"
             element={<TransferTracePage />}
+          />
+        </Route>
+
+        {/* ADMIN */}
+        <Route element={<RequireRole allowedRoles={["ADMIN"]} />}>
+          <Route
+            path="platform/demo-center"
+            element={<DemoCenterPage />}
           />
         </Route>
 

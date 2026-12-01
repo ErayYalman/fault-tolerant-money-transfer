@@ -5,6 +5,7 @@ import {
   Database,
   GitBranch,
   Network,
+  PlayCircle,
   Search,
   ShieldAlert,
   Workflow,
@@ -20,11 +21,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-
-import { PlatformObservabilitySection } from "@/features/dashboard/components/platform-observability-section"
-import { DemoFaultControlSection } from "@/features/dashboard/components/demo-fault-control-section"
-import { DemoKafkaConsumerPauseGuide } from "@/features/dashboard/components/demo-kafka-consumer-pause-guide"
-import { DemoKafkaOutageGuide } from "@/features/dashboard/components/demo-kafka-outage-guide"
 
 interface AdminAccessCardProps {
   title: string
@@ -153,13 +149,27 @@ export function AdminOverviewPage() {
         </CardContent>
       </Card>
 
-      <DemoFaultControlSection />
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-base font-semibold">
+            Platform Araçları
+          </h2>
 
-      <DemoKafkaOutageGuide />
+          <p className="mt-1 text-xs text-muted-foreground">
+            Canlı sistem gözlemi ve kontrollü dayanıklılık deneylerine erişin.
+          </p>
+        </div>
 
-      <DemoKafkaConsumerPauseGuide />
-
-      <PlatformObservabilitySection />
+        <div className="grid gap-4 xl:grid-cols-2 2xl:grid-cols-4">
+          <AdminAccessCard
+            title="Demo Merkezi"
+            description="Canlı platform metriklerini inceleyin. Saga telafisi, Kafka kesintisi ve consumer lag senaryolarını kontrollü olarak çalıştırın."
+            icon={PlayCircle}
+            href="/platform/demo-center"
+            actionLabel="Demo Merkezini Aç"
+          />
+        </div>
+      </section>
 
       <section className="space-y-3">
         <div>
@@ -310,3 +320,4 @@ export function AdminOverviewPage() {
     </div>
   )
 }
+
